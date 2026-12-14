@@ -1,0 +1,23 @@
+<!doctype html><html lang="pl"><head><meta charset="UTF-8"><title>ClassicBird</title><link rel="stylesheet" href="ui.css">
+<script defer src="common.js"></script><script defer src="search.js"></script></head><body>
+<main id="finder"><aside class="panel"><h2 data-t="Gdzie szukać|Search in"></h2><div id="tree"></div>
+<div class="line"><button id="all" data-t="Zaznacz wszystko|Select all"></button><button id="none" data-t="Wyczyść wybór|Clear"></button></div>
+<label><input id="sub" type="checkbox" checked><span data-t="Zaznaczaj z podfolderami|Select with subfolders"></span></label>
+</aside><div id="workspace">
+<form class="panel" id="search"><div class="line"><h2 class="grow" data-t="Warunki wyszukiwania|Search criteria"></h2>
+<label><input type="radio" name="join" id="and" checked><span data-t="Wszystkie (ORAZ)|All (AND)"></span></label>
+<label><input type="radio" name="join" id="or"><span data-t="Dowolny (LUB)|Any (OR)"></span></label></div>
+<div id="conditions"></div>
+<div class="line"><button type="button" id="add" data-t="+ Dodaj warunek|+ Add condition"></button>
+<select id="period"><option value="0" data-t="Dowolny okres|Any time"></option><option value="7" data-t="Ostatnie 7 dni|Last 7 days"></option><option value="30" data-t="Ostatnie 30 dni|Last 30 days"></option><option value="365" data-t="Ostatnie 365 dni|Last 365 days"></option><option value="custom" data-t="Zakres dat|Date range"></option></select>
+<label><input id="attachment" type="checkbox"><span data-t="Z załącznikiem|Attachments"></span></label>
+<label><input id="unread" type="checkbox"><span data-t="Nieprzeczytane|Unread"></span></label>
+<label><input id="flagged" type="checkbox"><span data-t="Oflagowane|Starred"></span></label></div>
+<div id="range" class="line" hidden><label><span data-t="Od|From"></span><input id="from" type="date"></label><label><span data-t="Do|To"></span><input id="to" type="date"></label></div>
+<div class="line"><button class="primary" type="submit" id="go" data-t="Szukaj|Search"></button><button type="button" id="stop" hidden data-t="Zatrzymaj|Stop"></button><button type="button" id="clear" data-t="Wyczyść|Reset"></button><button type="button" id="save" data-t="Zapisz kryteria|Save criteria"></button><div class="grow"></div><select id="saved"></select><button id="drop" type="button" disabled data-t="Usuń|Delete"></button></div>
+<div id="naming" class="line" hidden><input id="title" class="grow" maxlength="60"><button type="button" id="store" data-t="Zapisz|Save"></button></div></form>
+<section id="list"><div class="line subbar"><h2 class="grow" id="count"></h2><button id="prev">◀</button><small id="page"></small><button id="next">▶</button><button id="show" disabled data-t="Pokaż w folderze|Show in folder"></button></div>
+<div id="scroll"><table><thead><tr><th><button data-sort="author" data-t="Od|From"></button></th><th><button data-sort="subject" data-t="Temat|Subject"></button></th><th><button data-sort="folder" data-t="Folder|Folder"></button></th><th><button data-sort="date" data-t="Data|Date"></button></th></tr></thead><tbody id="results"></tbody></table></div></section>
+<section id="preview"><div class="line"><h2 id="subject" class="grow"></h2><button disabled id="open" data-t="Otwórz w oknie ↗|Open in window ↗"></button></div><div id="author" class="muted"></div><div id="body"></div></section>
+</div><footer id="foot" class="line"><span id="status" role="status" class="grow"></span><span class="muted" data-t="Enter · Otwórz w oknie|Enter · Open in window"></span></footer></main>
+</body></html>

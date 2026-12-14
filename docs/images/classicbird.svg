@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="218" viewBox="0 0 1200 218" role="img" aria-label="ClassicBird for Thunderbird">
+  <defs>
+    <linearGradient id="sky" x2="1" y2=".3">
+      <stop stop-color="#101a2a"/><stop offset="1" stop-color="#163458"/>
+    </linearGradient>
+    <linearGradient id="wing" x2="1" y2=".7">
+      <stop stop-color="#52d4ff"/><stop offset="1" stop-color="#1673e2"/>
+    </linearGradient>
+    <clipPath id="frame"><rect width="1200" height="218" rx="18"/></clipPath>
+  </defs>
+  <g clip-path="url(#frame)">
+    <rect width="1200" height="218" fill="url(#sky)"/>
+    <g transform="translate(46 40) scale(2.15)">
+      <path fill="url(#wing)" d="M2 9Q22 12 32 28Q42 12 62 9Q61 35 33 42H30Q3 35 2 9"/>
+      <path fill="#31aeef" d="M8 36Q21 39 30 48Q13 52 8 36M56 36Q43 39 34 48Q51 52 56 36"/>
+      <path fill="#2375cc" d="M32 43L40 55H24Z"/>
+    </g>
+    <g font-family="DejaVu Sans, sans-serif">
+      <text x="210" y="115" font-size="76" font-weight="700" letter-spacing="-3" fill="#f3f8ff">Classic<tspan fill="#66caff">Bird</tspan></text>
+      <text x="215" y="158" font-size="21" letter-spacing="5" fill="#bfdbf6">FOR THUNDERBIRD</text>
+    </g>
+    <g transform="translate(968 112) rotate(-12)" fill="none" stroke="#62bbff">
+      <circle r="226" opacity=".14"/><circle r="190" opacity=".24"/><circle r="154" opacity=".35" stroke-dasharray="3 9"/>
+      <path d="M-284 -34H-124M-244 0H-110M-195 34H-122" stroke-width="4" stroke-linecap="round"/>
+      <rect x="-93" y="-62" width="186" height="124" rx="16" stroke="#8fd7ff" fill="#16355e" stroke-width="5"/>
+      <path d="M-89 56L-26 -1M89 56L26 -1" stroke-width="4"/>
+      <path d="M-91 -52L-11 13Q0 22 11 13L91 -52" stroke="#a9e3ff" stroke-width="5"/>
+      <circle cx="87" cy="-57" r="20" fill="#ffca64" stroke="#16355e" stroke-width="6"/>
+    </g>
+  </g>
+</svg>

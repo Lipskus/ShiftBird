@@ -1,0 +1,28 @@
+name: Bug report / Zgłoś błąd
+description: Report a reproducible problem in ClassicBird. Możesz pisać po polsku.
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue is public. Remove addresses, message bodies, account names and private notes from screenshots and logs.
+        Zgłoszenie jest publiczne. Usuń ze zrzutów i logów adresy, treści wiadomości, nazwy kont i notatki.
+  - type: input
+    id: versions
+    attributes:
+      label: ClassicBird / Thunderbird / OS
+      placeholder: 1.0rc8.1 / 162.0 / Windows 11
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce / Jak odtworzyć błąd?
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and actual behavior / Oczekiwany i rzeczywisty wynik
+    validations:
+      required: true

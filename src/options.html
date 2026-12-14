@@ -1,0 +1,34 @@
+<!doctype html><html lang="pl"><head><meta charset="UTF-8"><title>ClassicBird</title><link rel="stylesheet" href="ui.css"><script defer src="common.js"></script><script defer src="options.js"></script></head>
+<body id="options"><main class="settings">
+<div class="cbSettingsTitle"><h1><img src="wing.svg" width="32" alt="">ClassicBird <small>1.0rc8.1</small></h1>
+<a id="coffee" href="https://buycoffee.to/lipskus" target="_blank" rel="noopener noreferrer" title="buycoffee.to/lipskus">
+<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h14v4a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6zM17 10h2a3 3 0 0 1 0 6h-2M3 22h15M6 2c-2 2 2 2 0 4m5-4c-2 2 2 2 0 4"/></svg>
+<span data-t="Postaw mi kawę|Buy me a coffee">Postaw mi kawę</span></a></div>
+<small id="coffeeFallback" role="status" hidden></small>
+<section><h2 data-t="Wygląd i zachowanie|Appearance and behavior"></h2>
+<div class="line"><label><span data-t="Motyw|Theme"></span><select id="theme"><option value="system" data-t="Systemowy|System"></option><option value="light" data-t="Jasny|Light"></option><option value="dark" data-t="Ciemny|Dark"></option></select></label>
+<label><span data-t="Język dodatku|Extension language"></span><select id="lang"><option value="auto" data-t="Automatyczny|Automatic"></option><option value="pl">Polski</option><option value="en">English</option></select></label>
+<label><span data-t="Pasek kart|Tab bar"></span><select id="tabs"><option value="auto" data-t="Automatyczny|Automatic"></option><option value="always" data-t="Widoczny|Visible"></option><option value="never" data-t="Ukryty|Hidden"></option></select></label></div>
+<div class="cbChecks"><label><input type="checkbox" id="classic"><span data-t="Lista w formie tabeli|Table view"></span></label>
+<label><input type="checkbox" id="compact"><span data-t="Kompaktowe odstępy|Compact density"></span></label></div>
+<div class="layoutHead"><h3 id="layoutTitle" data-t="Układ wiadomości|Message layout"></h3><small data-t="Zmiana działa od razu|Changes apply immediately"></small></div>
+<div class="layoutCards" role="group" aria-labelledby="layoutTitle">
+<label class="layoutCard"><input type="radio" name="layout" value="window"><span class="layoutMini window" aria-hidden="true"><i></i><i></i><i></i></span><strong data-t="Osobne okna|Separate windows"></strong></label>
+<label class="layoutCard"><input type="radio" name="layout" value="bottom"><span class="layoutMini bottom" aria-hidden="true"><i></i><i></i><i></i></span><strong data-t="Podgląd na dole|Bottom preview"></strong></label>
+<label class="layoutCard"><input type="radio" name="layout" value="right"><span class="layoutMini right" aria-hidden="true"><i></i><i></i><i></i></span><strong data-t="Podgląd po prawej|Right preview"></strong></label>
+</div>
+<div class="cbChecks layoutFlags">
+<label><input type="checkbox" id="balanceColumns"><span data-t="Automatyczne proporcje kolumn|Automatic column widths"></span></label>
+<label><input type="checkbox" id="darkText"><span data-t="Ciemne tło zwykłego tekstu w ciemnym motywie|Dark plain text background in dark mode"></span></label>
+<label><input type="checkbox" id="compactHeader"><span data-t="Kompaktowy nagłówek wiadomości|Compact message header"></span></label>
+<label><input type="checkbox" id="hideSpaces"><span data-t="Ukryj boczny pasek modułów w poczcie|Hide the Spaces toolbar in Mail"></span></label>
+<label><input type="checkbox" id="doubleClick"><span data-t="Dwuklik otwiera osobne okno|Double-click opens a separate window"></span></label>
+<label><input type="checkbox" id="rememberSizes"><span data-t="Zapamiętuj rozmiary paneli|Remember pane sizes"></span></label>
+<label><input type="checkbox" id="rememberLayout"><span data-t="Zapamiętuj ostatni układ|Remember the last layout"></span></label>
+<label><input type="checkbox" id="quick"><span data-t="Szybka odpowiedź pod wiadomością|Quick reply below the message"></span></label>
+</div>
+<small data-t="F8 ukrywa lub przywraca podgląd. Enter otwiera wiadomość w oknie. Pozostałe zmiany zatwierdź przyciskiem Zapisz ustawienia.|F8 toggles the preview. Enter opens a message in a window. Use Save settings for other changes."></small></section>
+<section><h2 data-t="Pasek narzędzi|Toolbar"></h2><div id="buttons"></div><label><input id="labels" type="checkbox"><span data-t="Pokaż nazwy przycisków, gdy jest miejsce|Show labels when space permits"></span></label></section>
+<section><button id="add" data-t="Zarządzaj szablonami tekstowymi i HTML|Manage text and HTML templates"></button></section>
+<footer><button id="reset" data-t="Domyślne|Defaults"></button><span class="grow" role="status" id="status"></span><button id="save" class="primary" data-t="Zapisz ustawienia|Save settings"></button></footer>
+</main></body></html>

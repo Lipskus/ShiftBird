@@ -1,0 +1,118 @@
+[
+  {
+    "namespace": "classicBird",
+    "functions": [
+      {
+        "name": "configure",
+        "type": "function",
+        "async": true,
+        "parameters": [
+          {
+            "name": "config",
+            "type": "string"
+          }
+        ]
+      },
+      {
+        "name": "open",
+        "type": "function",
+        "async": true,
+        "parameters": [
+          {
+            "name": "ids",
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "index",
+            "type": "integer"
+          }
+        ]
+      },
+      {
+        "name": "show",
+        "type": "function",
+        "async": true,
+        "parameters": [
+          {
+            "name": "id",
+            "type": "integer"
+          }
+        ]
+      },
+      {
+        "name": "finishReply",
+        "type": "function",
+        "async": true,
+        "parameters": [
+          {
+            "name": "request",
+            "type": "integer"
+          },
+          {
+            "name": "tab",
+            "type": "integer"
+          }
+        ]
+      },
+      {
+        "name": "layout",
+        "type": "function",
+        "parameters": [
+          {
+            "name": "mode",
+            "type": "string",
+            "enum": [
+              "current",
+              "bottom",
+              "right",
+              "window"
+            ]
+          }
+        ],
+        "async": true
+      },
+      {
+        "name": "finishNote",
+        "type": "function",
+        "parameters": [
+          {
+            "name": "key",
+            "type": "string"
+          },
+          {
+            "name": "ok",
+            "type": "boolean"
+          }
+        ],
+        "async": true
+      },
+      {
+        "name": "nativeImport",
+        "type": "function",
+        "parameters": [],
+        "async": true
+      },
+      {
+        "name": "nativeContacts",
+        "type": "function",
+        "parameters": [],
+        "async": true
+      }
+    ],
+    "events": [
+      {
+        "name": "onAction",
+        "type": "function",
+        "parameters": [
+          {
+            "name": "json",
+            "type": "string"
+          }
+        ]
+      }
+    ]
+  }
+]

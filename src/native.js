@@ -1,0 +1,1130 @@
+"use strict";
+var classicBird=class extends ExtensionCommon.ExtensionAPI {
+ getAPI(context){
+  const ext=context.extension, owner=this;
+  const {MailUtils}=ChromeUtils.importESModule("resource:///modules/MailUtils.sys.mjs");
+  const CSS=/*CSS*/"";
+  // Every extension page obtains its own API context. Share reader navigation
+  // with the background context that owns all overlays and their cleanup.
+  const docs=new Map(), reading=this.reading??=new Map(), drafts=new Map();
+  const pressed=(b,on)=>{if(b.getAttribute("aria-pressed")!==String(on))b.setAttribute("aria-pressed",on);};
+  let o,fire,watching=false,serial=0;
+  const waiting=new Map(), queued=new Map(), requests=new Map();
+  const tr=(pl,en)=>o.lang==="pl"?pl:en;
+  const id=(doc,k)=>doc.getElementById(k);
+  const main=()=>Services.wm.getMostRecentWindow("mail:3pane");
+  const type=w=>w.document.documentElement?.getAttribute("windowtype");
+  const emit=payload=>fire?.async(JSON.stringify(payload));
+  function mail(key){
+   let h;
+   try{ h=ext.messageManager.get(key); }catch{}
+   if(!h?.folder)throw new ExtensionUtils.ExtensionError("CB_MISSING");
+   return h;
+  }
+  function warn(w,message){
+   if(!w||w.closed)w=main();
+   const bar=w?.document.getElementById("cbBar");
+   if(!bar)return;
+   let line=bar.querySelector(".cbWarning");
+   if(!line){
+    line=make(w.document,"div","cbWarning");line.setAttribute("role","alert");bar.append(line);
+   }
+   line.replaceChildren(make(w.document,"span","",message),button(w.document,"dismiss","×",()=>line.remove()));
+  }
+  const missing=()=>tr("Wiadomość jest niedostępna. Odśwież wyniki wyszukiwania.","Message unavailable. Refresh search results.");
+  const failed=()=>tr("Nie udało się otworzyć odpowiedzi. Wpisany tekst pozostał w polu odpowiedzi.","Could not prepare the reply. Your text remains in the quick reply field.");
+  function done(request,success){
+   const rec=requests.get(request);if(!rec)return;
+   requests.delete(request);
+   const {uri,text,win}=rec;
+   if(success&&drafts.get(uri)===text)drafts.delete(uri);
+   for(const [doc,st] of docs){
+    if(st.kind!=="message"||st.uri!==uri)continue;
+    const input=doc.querySelector(".cbDraft");
+    if(success&&input?.value===text){input.value="";st.collapse?.();}
+    st.sync?.();
+   }
+   if(!success)warn(win,failed());
+  }
+  const prefBackup="extensions.classicbird.saved.";
+  function pref(k,value){
+   const p=Services.prefs, name=prefBackup+k;
+   if(p.prefIsLocked(k))return;
+   if(!p.prefHasUserValue(name) && value!=null)
+    p.setStringPref(name,JSON.stringify({old:p.prefHasUserValue(k)?p.getIntPref(k):null,set:value}));
+   if(value!=null){
+    const saved=JSON.parse(p.getStringPref(name));
+    if(saved.set!==value)p.setStringPref(name,JSON.stringify({...saved,set:value}));
+    if(p.getIntPref(k,-1)!==value)p.setIntPref(k,value);
+   }
+   else if(p.prefHasUserValue(name)){
+    const state=JSON.parse(p.getStringPref(name));
+    if(p.getIntPref(k,-1)===state.set){
+     if(state.old==null)p.clearUserPref(k);else p.setIntPref(k,state.old);
+    }
+    p.clearUserPref(name);
+   }
+  }
+  function applyPrefs(){
+   pref("mail.openMessageBehavior",o?0:null);
+   pref("mail.threadpane.listview",o?.classic?1:null);
+   if(!o)pref(panePref,null);
+   pref("mail.uidensity",o?.compact?0:null);
+  }
+  function make(d,tag,cls="",text=""){
+   const x=d.createElementNS("http://www.w3.org/1999/xhtml",tag);
+   if(cls)x.className=cls;
+   if(text)x.textContent=text;
+   return x;
+  }
+  const layoutPaths={"window": "M3 4H17V9H3ZM3 9V17H8M9 10H21V20H9ZM9 13H21", "bottom": "M2 4H22V20H2ZM8 4V20M8 11H22", "right": "M2 4H22V20H2ZM7 4V20M13 4V20"};
+  const glyphs={
+   saveDraft:["#3c9fe1","M4 3h13l4 4v14H3V3zM8 3v6h8V3M7 21v-8h10v8"],
+   templates:["#e3a32f","M3 4H21V20H3ZM3 9H21M10 9V20"],
+   signature:["#399ee8","M4 15 16 3l5 5L9 20l-6 1zM14 5l5 5M14 21h7"],
+   sun:["currentColor","M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"],
+   note:["#c48a11","M4 3h16v12l-6 6H4ZM14 21v-6h6M8 8h8M8 12h5"],
+   layout:["#398ae8",layoutPaths.bottom],
+   get:["#269c65","M3 12v8h18v-8M12 2v13m-5-5 5 5 5-5"],
+   new:["#da8d0b","M12 4H4v16h16v-8M10 14l1-4 8-8 3 3-8 8z"],
+   reply:["#138aea","M10 5 2 12l8 7v-4q8-1 12 4Q20 9 10 9Z"],
+   all:["#1685ed","M7 6l-6 6 6 6m6-12-6 6 6 6v-4q6 0 9 4-1-8-9-8Z"],
+   forward:["#9063da","M14 5l8 7-8 7v-4q-8-1-12 4Q4 9 14 9Z"],
+   archive:["#d79818","M2 4h20v5H2zM4 10v10h16V10m-11 3h6"],
+   delete:["#ea5655","M3 6h18M9 5V3h6v2M5 7l1 14h12l1-14m-9 3v7m4-7v7"],
+   spam:["#ed7335","M12 2 3 6v6q1 6 9 10 8-4 9-10V6ZM12 7v6m0 3v1"],
+   contacts:["#139bc2","M2 4h18v16H2zM6 17q4-6 10 0M14 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z"],
+   filters:["#7a74de","M2 4h20l-8 9v6l-4 2v-8Z"],
+   advanced:["currentColor","M3 6h5m4 0h9M3 18h10m4 0h4M10 4a2 2 0 1 1 0 4 2 2 0 0 1 0-4M15 16a2 2 0 1 1 0 4 2 2 0 0 1 0-4"],
+   search:["#1787ef","M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0Zm-2 5 6 6"],
+   settings:["currentColor","M3 6h5m5 0h8M3 12h10m5 0h3M3 18h3m5 0h10M8 4h5v4H8zM13 10h5v4h-5zM6 16h5v4H6z"],
+   tabs:["currentColor","M4 7h16v13H4zM7 3h10M5 11h14"],
+   calendar:["#e46756","M3 5h18v16H3ZM3 10h18M7 2v5m10-5v5"],
+   print:["#478dbb","M6 8V3h12v5M6 17H2V8h20v9h-4M6 13h12v8H6z"],
+   prev:["#1a9fc9","M12 21V3m-7 7 7-7 7 7"],next:["#1a9fc9","M12 3v18m-7-7 7 7 7-7"]
+  };
+  function button(d,key,label,fn,iconOnly=false){
+   const b=make(d,"button","cbBtn"); b.type="button";b.title=label;b.dataset.action=key;
+   b.setAttribute("aria-label",label);
+   if(glyphs[key]){
+    const [color,path]=glyphs[key],svg=d.createElementNS("http://www.w3.org/2000/svg","svg");
+    svg.setAttribute("viewBox","0 0 24 24");
+    const shape=d.createElementNS(svg.namespaceURI,"path");
+    shape.setAttribute("d",path);shape.setAttribute("stroke",color);
+    shape.setAttribute("fill",color);shape.setAttribute("fill-opacity","0.1");
+    svg.append(shape);b.append(svg);
+   }
+   if(!iconOnly)b.append(make(d,"span","",label));
+   b.addEventListener("click",e=>{try{fn(e);}catch(err){console.error("ClassicBird",err);}});
+   return b;
+  }
+  const commands={reply:"cmd_reply",all:"cmd_replyall",forward:"cmd_forward",delete:"cmd_deleteMessage",
+    archive:"cmd_archive",spam:"cmd_markAsJunk",next:"cmd_nextMsg",prev:"cmd_previousMsg",print:"cmd_print"};
+  // Match a reader to the physical message, not to the subject or Message-ID.
+  // The pending entry bridges the time before about:message has a current URI.
+  const loading=owner.loading??=new Map();
+  function openOne(h,view){
+   const uri=h.folder.getUriForMsg(h);
+   const pending=loading.get(uri);
+   if(pending&&!pending.closed){pending.focus();return pending;}
+   for(const win of Services.wm.getEnumerator("mail:messageWindow")){
+    if(win.closed)continue;
+    const msg=id(win.document,"messageBrowser")?.contentWindow;
+    if(msg?.gMessageURI===uri){
+     if(win.windowState===win.STATE_MINIMIZED)win.restore();
+     win.focus();return win;
+    }
+   }
+   const win=MailUtils.openMessageInNewWindow(h,view);
+   loading.set(uri,win);
+   const release=()=>{if(loading.get(uri)===win)loading.delete(uri);};
+   win.addEventListener("unload",release,{once:true});
+   win.addEventListener("aboutMessageLoaded",release,{once:true,capture:true});
+   win.setTimeout(release,5000);
+   return win;
+  }
+  const panePref="mail.pane_config.dynamic";
+  const layouts=["window","bottom","right"];
+  const layoutName=k=>({window:tr("Osobne okna","Separate windows"),bottom:tr("Podgląd na dole","Bottom preview"),right:tr("Podgląd po prawej","Right preview")})[k];
+  let mode="bottom",lastSide="bottom",applying=false;
+  const originals=new WeakMap(),sized=new WeakSet();
+  function syncPane(d,st){
+   const pane=d.defaultView.paneLayout;
+   const splitter=pane?.messagePaneSplitter;
+   if(!splitter||!o)return;
+   if(!originals.has(d))originals.set(d,splitter.isCollapsed);
+   if(!sized.has(d)){
+    sized.add(d);
+    if(!o.rememberSizes){
+     splitter.height=null;splitter.width=null;pane.folderPaneSplitter.width=null;
+    }
+   }
+   if(!st.folderSizeBound&&pane.folderPaneSplitter){
+    st.folderSizeBound=true;
+    const folders=pane.folderPaneSplitter;
+    let adjusted=false,old,manual=false;
+    const fitFolders=()=>{
+     if(manual||folders.isCollapsed)return;
+     const wide=d.defaultView.innerWidth>=1350;
+     if(!adjusted&&wide&&id(d,"folderPane").clientWidth<265){
+      old=folders.width;adjusted=true;folders.width=270;
+     }else if(adjusted&&!wide){
+      adjusted=false;if(folders.width===270)folders.width=old;
+     }
+    };
+    st.listen(folders,"splitter-resizing",()=>{manual=true;});
+    st.listen(d.defaultView,"resize",fitFolders);
+    st.unload.push(()=>{if(adjusted&&!manual&&folders.width===270)folders.width=old;});
+    fitFolders();
+   }
+   if(st.applied===mode&&splitter.isCollapsed===(mode==="window"))return;
+   st.applied=mode;
+   const hide=mode==="window";
+   if(mode==="right"&&splitter.width==null){
+    const available=pane.clientWidth-id(d,"folderPane").clientWidth;
+    if(available>600)splitter.width=Math.round((available-4)/2);
+   }
+   if(splitter.isCollapsed!==hide){
+    st.changing=true;
+    try{splitter.isCollapsed=hide;}finally{st.changing=false;}
+   }
+  }
+  function applyLayout(k,notify=true,nativeChange=false){
+   if(!o||!layouts.includes(k)||applying)return mode;
+   const target=k==="window"?lastSide:k;
+   const orientation=target==="right"?2:0;
+   if(!nativeChange&&Services.prefs.prefIsLocked(panePref)&&k!=="window"&&Services.prefs.getIntPref(panePref)!==orientation){
+    warn(main(),tr("Administrator zablokował układ Thunderbirda.","The Thunderbird layout is locked by policy."));
+    return mode;
+   }
+   applying=true;
+   try{
+    mode=k;lastSide=target;
+    if(!nativeChange)pref(panePref,orientation);
+    for(const [d,st] of docs){
+     if(st.kind==="pane")syncPane(d,st);
+     if(st.kind==="main")st.layoutUpdate?.();
+    }
+   }finally{applying=false;}
+   if(notify)emit({kind:"layout",mode,lastSide,remember:o.rememberLayout});
+   return mode;
+  }
+  const layoutObserver={observe(){
+   if(applying||!o)return;
+   const n=Services.prefs.getIntPref(panePref,0);
+   if(n===0||n===2)applyLayout(n===2?"right":"bottom",true,true);
+  }};
+  function bindPaneLayout(w,st){
+   const s=w.paneLayout?.messagePaneSplitter;
+   if(!s)return;
+   const changed=()=>{
+    if(!o||st.changing||applying||w.closed||w.browsingContext.topChromeWindow?.document.getElementById("tabmail")?.currentAbout3Pane!==w)return;
+    const k=s.isCollapsed?"window":lastSide;
+    if(mode!==k)applyLayout(k);
+   };
+   st.listen(s,"splitter-collapsed",changed);
+   st.listen(s,"splitter-expanded",changed);
+  }
+  function layoutMenus(w,st,bar){
+   const d=w.document, items=[];
+   const title=tr("Układ","Layout");
+   const trigger=button(d,"layout",title,()=>popup.openPopup(trigger,"after_end",0,0,false,false));
+   trigger.setAttribute("aria-haspopup","menu");
+   trigger.setAttribute("aria-expanded","false");
+   const caret=make(d,"small","cbCaret","▾");
+   trigger.append(caret);bar.append(trigger);
+   const createPopup=(host,tag)=>{
+    const p=d.createXULElement("menupopup");p.id=tag;
+    for(const k of layouts){
+     const x=d.createXULElement("menuitem");
+     x.dataset.layout=k;x.setAttribute("label",layoutName(k));
+     x.setAttribute("type","radio");x.setAttribute("name",tag);
+     x.setAttribute("autocheck","false");
+     x.setAttribute("class","menuitem-iconic cbLayoutChoice");
+     x.setAttribute("image",ext.rootURI.resolve("layout-"+k+".svg"));
+     x.addEventListener("command",()=>applyLayout(k));
+     p.append(x);items.push(x);
+    }
+    host.append(p);return p;
+   };
+   const popup=st.add(createPopup(id(d,"mainPopupSet"),"cbLayoutPopup"));
+   trigger.setAttribute("aria-controls",popup.id);
+   popup.addEventListener("popupshown",()=>trigger.setAttribute("aria-expanded","true"));
+   popup.addEventListener("popuphidden",()=>trigger.setAttribute("aria-expanded","false"));
+   const menu=st.add(d.createXULElement("menu"));menu.id="cbViewLayout";
+   menu.setAttribute("label",tr("Układ ClassicBird","ClassicBird layout"));
+   createPopup(menu,"cbViewLayoutPopup");
+   const view=id(d,"menu_View_Popup");
+   view.insertBefore(menu,view.firstElementChild?.nextElementSibling||null);
+   st.layoutUpdate=()=>{
+    for(const item of items){
+     const on=mode===item.dataset.layout;
+     if(on)item.setAttribute("checked","true");else item.removeAttribute("checked");
+     if(on)item.setAttribute("acceltext","✓");else item.removeAttribute("acceltext");
+     item.setAttribute("aria-checked",String(on));
+    }
+    trigger.dataset.layout=mode;
+    trigger.title=title+" · "+layoutName(mode);
+    trigger.setAttribute("aria-label",trigger.title);
+    trigger.querySelector("path").setAttribute("d",layoutPaths[mode]);
+   };
+   st.layoutUpdate();
+  }
+  function bindReader(w,state,top){
+   const tree=id(w.document,"threadTree");
+   if(!tree)return;
+   function activate(e){
+    if(e.defaultPrevented||e.ctrlKey||e.altKey||e.metaKey||e.shiftKey)return;
+    const mouse=e.type==="dblclick";
+    if(mouse?e.button!==0:e.key!=="Enter")return;
+    if(e.target.closest?.("button,menupopup,thead,input,select,textarea,a,[contenteditable=true]"))return;
+    const view=w.gDBView;
+    if(!view||view.selection?.count!==1)return;
+    const index=mouse?e.target.closest?.('tr[is^="thread-"]')?.index:tree.selectedIndex;
+    if(!Number.isInteger(index)||index<0||index>=view.rowCount||!view.selection.isSelected(index))return;
+    if(!w.commandController.isCommandEnabled("cmd_openMessage"))return;
+    const row=view.getMsgHdrAt(index),folder=w.gFolder||row?.folder;
+    // Keep Thunderbird's compose actions for drafts and templates.
+    if(!row?.folder||folder?.isSpecialFolder(Ci.nsMsgFolderFlags.Drafts|Ci.nsMsgFolderFlags.Templates,true))return;
+    e.preventDefault();e.stopImmediatePropagation();
+    if(e.repeat)return;
+    try{
+     let chosen=row;
+     if(view.isContainer(index)&&!view.isContainerOpen(index)){
+      // A single visible collapsed row may select every child. Inspect this
+      // thread only, without modifying Thunderbird's selection or bulk actions.
+      const thread=view.getThreadContainingIndex(index);
+      for(let i=0;i<(thread?.numChildren||0);i++){
+       const child=thread.getChildHdrAt(i);
+       if(child?.folder&&child.date>=chosen.date)chosen=child;
+      }
+     }
+     if(mouse&&!o.doubleClick&&mode!=="window"){
+      w.messagePane.displayMessage(chosen.folder.getUriForMsg(chosen));
+      return;
+     }
+     openOne(chosen,w.gViewWrapper);
+    }catch{warn(top,missing());}
+   }
+   state.listen(tree,"dblclick",activate,true);
+   state.listen(tree,"keypress",activate,true);
+  }
+  function bindGet(w,state,button){
+   const d=w.document;
+   const account=()=>{
+    const s=id(d,"tabmail")?.currentAbout3Pane?.gFolder?.server;
+    return s&&s.type!=="none"?s:w.GetDefaultAccountRootFolder()?.server;
+   };
+   const split=state.add(make(d,"div","cbGetSplit"));
+   button.before(split);split.append(button);
+   const more=make(d,"button","cbBtn cbGetMore","▾");
+   more.type="button";more.dataset.action="getMenu";
+   more.title=tr("Wybierz konta do sprawdzenia","Choose accounts to check");
+   more.setAttribute("aria-label",more.title);more.setAttribute("aria-haspopup","menu");
+   more.setAttribute("aria-expanded","false");split.append(more);
+   const popup=state.add(d.createXULElement("menupopup"));popup.id="cbGetPopup";
+   id(d,"mainPopupSet").append(popup);more.setAttribute("aria-controls",popup.id);
+   const one=d.createXULElement("menuitem"),all=d.createXULElement("menuitem");
+   one.id="cbGetOne";all.id="cbGetAll";
+   all.setAttribute("label",tr("Pobierz ze wszystkich zalogowanych kont","Get mail for all signed-in accounts"));
+   popup.append(one,all);
+   const {MailServices}=ChromeUtils.importESModule("resource:///modules/MailServices.sys.mjs");
+   button.title=all.getAttribute("label");button.setAttribute("aria-label",button.title);
+   const divider=d.createXULElement("menuseparator");popup.append(divider);
+   state.updateAccount=()=>{
+    const s=account();
+    one.disabled=!s||s.type==="none";
+    one.setAttribute("label",tr("Bieżące konto","Current account")+(one.disabled?"":" · "+s.prettyName));
+   };
+   popup.addEventListener("popupshowing",()=>{
+    while(divider.nextSibling)divider.nextSibling.remove();
+    for(const server of MailServices.accounts.allServers){
+     if(!["imap","pop3"].includes(server.type)||server.hidden)continue;
+     const item=d.createXULElement("menuitem");item.setAttribute("label",server.prettyName);
+     item.addEventListener("command",()=>state.getSingle(server));popup.append(item);
+    }
+    divider.hidden=!divider.nextSibling;
+   });
+   const showMenu=()=>{if(!more.disabled){state.updateAccount();popup.openPopup(button,"after_start",0,0,false,false);}};
+   more.addEventListener("click",showMenu);
+   for(const node of [button,more])node.addEventListener("keydown",ev=>{
+    if(ev.key==="ArrowDown"){ev.preventDefault();showMenu();}
+   });
+   popup.addEventListener("popupshown",()=>more.setAttribute("aria-expanded","true"));
+   popup.addEventListener("popuphidden",()=>more.setAttribute("aria-expanded","false"));
+   one.addEventListener("command",()=>state.getSingle(account()));
+   state.getMail=()=>all.doCommand();
+   all.addEventListener("command",()=>{
+    if(!live||busy)return;
+    try{
+     if(!w.MailOfflineMgr.isOnline()&&!w.MailOfflineMgr.getNewMail()){
+      tell(tr("Tryb offline. Nie pobrano poczty.","Offline. Mail was not checked."));return;
+     }
+     // Delegate to Thunderbird, including shared POP destinations and its login checks.
+     w.GetMessagesForAllAuthenticatedAccounts();
+     tell(tr("Zlecono sprawdzenie wszystkich zalogowanych kont.","Requested mail for all signed-in accounts."));
+     busy=true;button.disabled=more.disabled=true;
+     watchdog=w.setTimeout(()=>{if(live){busy=false;button.disabled=more.disabled=false;}},1300);
+    }catch{tell(tr("Nie udało się sprawdzić kont.","Could not check accounts."));}
+   });
+   const note=state.add(make(d,"div","cbMailFeedback"));
+   note.setAttribute("role","status");note.hidden=true;
+   id(d,"cbBar").append(note);
+   let expiry=0,watchdog=0,live=true,busy=false;
+   const tell=(text,delay=5000)=>{
+    if(!live)return;
+    w.clearTimeout(expiry);note.textContent=text;note.hidden=false;
+    if(delay)expiry=w.setTimeout(()=>{note.hidden=true;},delay);
+   };
+   state.unload.push(()=>{live=false;w.clearTimeout(expiry);w.clearTimeout(watchdog);});
+   state.getSingle=server=>{
+    if(!live||busy)return;
+    const error=tr("Nie udało się sprawdzić poczty.","Could not check mail.");
+
+    if(!server||server.type==="none"){
+     tell(tr("Brak konta do pobrania poczty.","No account available to check."));return;
+    }
+    const label=" · "+server.prettyName;
+    if(!["imap","pop3"].includes(server.type)){
+     w.MsgGetMessage();tell(tr("Zlecono sprawdzenie poczty","Mail check requested")+label);return;
+    }
+    if(!w.MailOfflineMgr.isOnline()&&!w.MailOfflineMgr.getNewMail()){
+     tell(tr("Tryb offline. Nie pobrano poczty.","Offline. Mail was not checked."));return;
+    }
+    const inbox=MailUtils.getInboxFolder(server)||server.rootFolder;
+    let done=false;
+    const finish=text=>{
+     if(done||!live)return;
+     done=true;busy=false;button.disabled=more.disabled=false;button.removeAttribute("aria-busy");
+     w.clearTimeout(watchdog);tell(text+label);
+    };
+    busy=true;button.disabled=more.disabled=true;button.setAttribute("aria-busy","true");
+    tell(tr("Sprawdzam pocztę…","Checking mail…")+label,0);
+    watchdog=w.setTimeout(()=>finish(tr("Brak potwierdzenia z serwera","No server confirmation")),60000);
+    try{
+     // Use the native transport error handler, including certificate prompts.
+     const listener=new w.TransportErrorUrlListener();
+     const onStop=listener.OnStopRunningUrl.bind(listener);
+     listener.OnStopRunningUrl=(url,code)=>{
+      try{onStop(url,code);}
+      finally{if(live)finish(Components.isSuccessCode(code)?tr("Sprawdzono pocztę","Mail checked"):error);}
+     };
+     inbox.biffState=Ci.nsIMsgFolder.nsMsgBiffState_NoMail;
+     inbox.clearNewMessages();
+     // ESR accepts nsIMsgWindow. Newer clients pass a boolean for user action.
+     server.getNewMessages(inbox,w.msgWindow??true,listener);
+    }catch{finish(error);}
+   };
+  }
+  function execute(w,k){
+   const r=reading.get(w.browsingContext.id);
+   if(r&&(k==="prev"||k==="next")){
+    const j=r.index+(k==="next"?1:-1);
+    if(j>=0&&j<r.ids.length){
+     let target;
+     try{target=mail(r.ids[j]);}catch{
+      r.ids.splice(j,1);if(j<r.index)r.index--;
+      docs.get(w.document).index=undefined;warn(w,missing());refresh(w);return;
+     }
+     w.displayMessage(target);r.index=j;refresh(w);
+    }
+    return;
+   }
+   if(k==="templates"){emit({kind:"templates"});return;}
+   if(k==="contacts"){
+    emit({kind:"contacts"});
+   }else if(k==="filters")w.MsgFilters();
+   else if(k==="calendar")w.toCalendar();
+   else if(k==="get"){
+    try{docs.get(w.document)?.getMail?.();}
+    catch{warn(w,tr("Nie udało się sprawdzić poczty.","Could not check mail."));}
+   }
+   else if(k==="new")w.MsgNewMessage(null);
+   else if(k==="print")w.goDoCommand("cmd_print");
+   else{
+    const controller=(w.tabmail?.currentAbout3Pane||id(w.document,"messageBrowser")?.contentWindow)?.commandController;
+    if(controller?.isCommandEnabled(commands[k]))controller.doCommand(commands[k]);
+   }
+  }
+  function setupHeader(w,state){
+   const d=w.document,h=id(d,"messageHeader"),row=id(d,"headerSenderToolbarContainer");
+   if(!h||!row||!id(d,"expandedfromRow")||!id(d,"headerSubjectSecurityContainer"))return;
+   const from=id(d,"expandedfromBox");
+   if(from){
+    // Use the real address field whenever the label merely repeats it. Never
+    // elide a different mailbox, including a display name resembling an email.
+    const dedupe=()=>{
+     for(const person of from.querySelectorAll(".header-recipient")){
+      const label=person.querySelector(".recipient-multi-line-name")?.textContent.trim();
+      const email=person.querySelector(".recipient-multi-line-address")?.textContent.trim();
+      const repeated=email&&email===person.emailAddress&&
+       (label===email||label===email+" <"+email+">");
+      const full=!repeated&&email&&email===person.emailAddress&&
+       label===person.fullAddress&&label.endsWith(" <"+email+">");
+      person.toggleAttribute("cb-address-only",!!repeated);
+      person.toggleAttribute("cb-full-address",!!full);
+     }
+    };
+    const obs=new w.MutationObserver(dedupe);
+    obs.observe(from,{childList:true,subtree:true,characterData:true});
+    dedupe();
+    state.unload.push(()=>{
+     obs.disconnect();
+     for(const person of from.querySelectorAll("[cb-address-only],[cb-full-address]")){
+      person.removeAttribute("cb-address-only");person.removeAttribute("cb-full-address");
+     }
+    });
+   }
+   const toolbar=id(d,"header-view-toolbar")||id(d,"header-view-toolbox");
+   if(toolbar){
+    const create=state.add(button(d,"new",tr("Nowa wiadomość","New message"),()=>{
+     const host=w.browsingContext.topChromeWindow;
+     const target=typeof host?.MsgNewMessage==="function"?host:main();
+     if(target)execute(target,"new");
+    }));
+    create.classList.add("cbHeaderAction");toolbar.prepend(create);
+    state.headerActions=toolbar;
+   }
+   const control=state.add(button(d,"headerDetails","",()=>show(!expanded)));
+   control.classList.add("cbHeaderDetails");
+   control.setAttribute("aria-controls","expandedtoRow expandedccRow expandedbccRow");
+   let expanded=!o.compactHeader;
+   function show(open){
+    expanded=open;
+    const label=open?tr("Zwiń nagłówek","Collapse header"):tr("Rozwiń nagłówek","Expand header");
+    h.toggleAttribute("cb-compact",!open);
+    control.title=label;control.setAttribute("aria-label",label);control.setAttribute("aria-expanded",String(open));
+   }
+   row.prepend(control);show(expanded);
+   state.unload.push(()=>h.removeAttribute("cb-compact"));
+  }
+  function balanceColumns(w,state){
+   const d=w.document,tree=id(d,"threadTree");
+   if(!tree||o.balanceColumns===false)return;
+   // Give free space to the subject until the user drags a column.
+   const stop=()=>tree.removeAttribute("cb-balanced");
+   tree.setAttribute("cb-balanced","true");
+   state.unload.push(stop);
+   state.listen(tree,"mousedown",event=>{
+    if(event.button!==0||!event.target.closest?.("th hr")||!tree.hasAttribute("cb-balanced"))return;
+    const cols=[...tree.querySelectorAll('th[data-resizable="true"]:not([hidden])')].map(c=>[c,c.offsetWidth]);
+    for(const [c,width] of cols)if(width)c.style.setProperty("--"+c.id+"Splitter-width",width+"px");
+    stop();
+   },true);
+   state.listen(tree,"column-resized",()=>{
+    if(!tree.hasAttribute("cb-balanced")&&o.balanceColumns!==false){
+     o.balanceColumns=false;emit({kind:"manualColumns"});
+    }
+   });
+  }
+  function darkText(w,state){
+   const media=w.matchMedia("(prefers-color-scheme: dark)");
+   const css="data:text/css;charset=utf-8,"+encodeURIComponent(`
+    html,body,.moz-text-plain,.moz-text-flowed{background:#141d2a!important;color:#e7eefb!important;color-scheme:dark!important}
+    a:any-link{color:#86caff!important}blockquote,span.moz-txt-citetags{color:#adc9ee!important;border-color:#638aba!important}
+   `);
+   let active;
+   const clear=()=>{try{active?.removeSheetUsingURIString(css,1);}catch{}active=null;};
+   const apply=()=>{
+    clear();
+    if(!o||o.theme==="light"||(o.theme==="system"&&!media.matches)||w.matchMedia("(forced-colors: active)").matches)return;
+    const doc=id(w.document,"messagepane")?.contentDocument;
+    if(!doc?.querySelector(".moz-text-plain,.moz-text-flowed")||doc.querySelector(".moz-text-html"))return;
+    try{active=doc.defaultView.windowUtils;active.loadSheetUsingURIString(css,1);}catch{active=null;}
+   };
+   state.listen(w,"MsgLoaded",apply);state.listen(media,"change",apply);state.unload.push(clear);apply();
+  }
+  /*NOTES*/
+  /*ATTACHMENTS*/
+  function makeSearch(d,host,model){
+     const input=make(d,"input","cbQuery");
+     input.placeholder=tr("Szukaj w poczcie…","Search mail…");input.type="search";input.maxLength=256;
+     const scope=make(d,"select","cbTabs cbScope");
+     scope.title=tr("Zakres wyszukiwania","Search scope");scope.setAttribute("aria-label",scope.title);
+     for(const [key,pl,en] of [["account","Bieżąca skrzynka","Current mailbox"],["folder","Bieżący folder","Current folder"],["all","Wszystkie skrzynki","All mailboxes"],["selected","Wybrane skrzynki…","Selected mailboxes…"]]){
+      const option=make(d,"option","",tr(pl,en));option.value=key;scope.append(option);
+     }
+     const search=(advanced=false)=>{
+      const folder=id(host.document,"tabmail")?.currentAbout3Pane?.gFolder;
+      const f=folder?ext.folderManager.convert(folder):null;
+      emit({kind:"search",query:input.value.trim(),scope:scope.value,account:f?.accountId,folder:f?.id,advanced});
+     };
+     const openAdvanced=()=>search(true);
+     input.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.isComposing){e.preventDefault();search();}});
+     const field=make(d,"div","cbSearchGroup");
+     field.setAttribute("role","search");input.setAttribute("aria-label",tr("Szukaj w poczcie","Search mail"));
+     const go=button(d,"search",tr("Szukaj teraz (Enter)","Search now (Enter)"),()=>search(),true);
+     const advanced=button(d,"advanced",tr("Ustaw filtry przed wyszukaniem (F7)","Set filters before searching (F7)"),openAdvanced,true);
+     advanced.setAttribute("aria-keyshortcuts","F7");
+     const describe=()=>{
+      const title=scope.value==="selected"?tr("Wybierz skrzynki (Enter)","Choose mailboxes (Enter)"):
+       input.value.trim()?tr("Szukaj teraz (Enter)","Search now (Enter)"):tr("Otwórz wyszukiwarkę (Enter)","Open finder (Enter)");
+      go.title=title;go.setAttribute("aria-label",title);
+     };
+     const sync=()=>{
+      if(input.value!==model.text)input.value=model.text;
+      if(scope.value!==model.scope)scope.value=model.scope;
+      describe();
+     };
+     const remember=()=>{model.text=input.value;model.scope=scope.value;describe();};
+     scope.addEventListener("change",remember);input.addEventListener("input",remember);sync();
+     const box=make(d,"div","cbSearchBox");
+     box.append(scope,input,go);
+     field.append(box,advanced);
+     return {field,sync,openAdvanced};
+  }
+  function positionSearch(w,st,a){
+   const fallback=st.fallback;
+   if(!fallback)return;
+   let lower=false;
+   if(a){
+    const d=a.document,ps=docs.get(d),head=id(d,"threadPaneHeaderBar");
+    const end=head?.querySelector(".list-header-bar-container-end");
+    if(ps&&head&&end){
+     if(!ps.find){
+      const find=ps.find=makeSearch(d,w,st.findModel);
+      find.field.hidden=true;
+      end.before(ps.add(find.field));
+      const observer=new a.ResizeObserver(()=>schedule(w));
+      observer.observe(head);
+      ps.unload.push(()=>observer.disconnect());
+     }
+     // Keep the native counts and quick-filter controls visible with large fonts.
+     const counts=id(d,"threadPaneFolderCountContainer");
+     const countsWidth=counts?[...counts.children].reduce((n,c)=>n+c.offsetWidth,0):0;
+     const room=head.clientWidth-end.scrollWidth-countsWidth-130;
+     lower=!!a.gFolder&&!a.gFolder.isServer&&!head.hidden&&head.clientWidth>=880&&head.clientHeight>0&&room>=325;
+     if(lower){
+      const size=Math.min(665,Math.round(head.clientWidth*.46),room)+"px";
+      if(ps.find.field.style.flexBasis!==size)ps.find.field.style.flexBasis=size;
+     }
+     if(ps.find.field.hidden===lower)ps.find.field.hidden=!lower;
+     if(lower)ps.find.sync();
+    }
+   }
+   if(fallback.field.hidden!==lower)fallback.field.hidden=lower;
+   if(!lower)fallback.sync();
+  }
+  function setupDoc(d,kind){
+   if(docs.has(d))return docs.get(d);
+   const w=d.defaultView,root=d.documentElement;
+   const state={kind,nodes:[],unload:[],add(x){this.nodes.push(x);return x;},
+    listen(x,name,fn,capture=false){x.addEventListener(name,fn,capture);this.unload.push(()=>x.removeEventListener(name,fn,capture));}};
+   docs.set(d,state);
+   root.setAttribute("cb-theme",o.theme);root.setAttribute("cb-window",kind);
+   const style=state.add(make(d,"style","",CSS));
+   (d.head||root).append(style);
+   const key=w.browsingContext.id;
+   const top=w.browsingContext.topChromeWindow||w;
+   const update=()=>schedule(top);
+   const watch=(el,options)=>{
+    if(!el)return;
+    const obs=new w.MutationObserver(update);obs.observe(el,options);
+    state.unload.push(()=>obs.disconnect());
+   };
+   state.listen(w,"unload",e=>{if(e.target===d){if(kind==="reader")reading.delete(key);release(d);}});
+   if(kind==="main"||kind==="reader"){
+    const primary=kind==="main";
+    state.listen(w,"load",e=>{
+     if(["about:3pane","about:message"].includes(e.target?.documentURI))update();
+    },true);
+    state.listen(w,"aboutMessageLoaded",update,true);
+    const bar=state.add(make(d,"div","cbBar"));bar.id="cbBar";
+    const keys=primary?o.buttons:["prev","next","reply","all","forward","archive","delete","print"];
+    const names={...o.names,prev:tr("Poprzednia","Previous"),next:tr("Następna","Next")};
+    for(const k of keys)if(names[k])bar.append(button(d,k,names[k],()=>execute(w,k),!o.labels));
+    bar.append(make(d,"div","cbSpace"));
+    if(primary){
+     const brand=state.add(make(d,"div","cbBrand"));
+     const logo=make(d,"img");logo.src=ext.rootURI.resolve("wing.svg");logo.width=23;
+     state.title=make(d,"span");brand.append(logo,state.title);
+     id(d,"unifiedToolbarContent")?.before(brand);
+     state.stats=state.add(make(d,"span","cbStats"));id(d,"status-bar")?.append(state.stats);
+     const ab=id(d,"addressBookButton");
+     if(ab)state.listen(ab,"click",e=>{if(!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&e.button===0){e.preventDefault();e.stopImmediatePropagation();execute(w,"contacts");}},true);
+     state.findModel={text:"",scope:"account"};
+     const fallback=state.fallback=makeSearch(d,w,state.findModel);
+     bar.append(fallback.field);
+     state.advanced=()=>{fallback.sync();fallback.openAdvanced();};
+     layoutMenus(w,state,bar);
+     const select=make(d,"select","cbTabs");select.title=tr("Okno","Window");
+     select.addEventListener("change",()=>{const tm=id(d,"tabmail");tm.switchToTab(tm.tabInfo[+select.value]);});
+     bar.append(select);state.select=select;
+     id(d,"titlebar").append(bar);
+     const get=bar.querySelector('[data-action="get"]');
+     if(get)bindGet(w,state,get);
+     const menu=d.createXULElement("menu"),popup=d.createXULElement("menupopup");
+     menu.setAttribute("label",select.title);menu.append(popup);
+     popup.addEventListener("popupshowing",()=>{
+      popup.replaceChildren();
+      const tm=id(d,"tabmail");
+      for(const tab of tm.tabInfo){
+       const item=d.createXULElement("menuitem");item.setAttribute("label",tab.title||tab.mode.name);
+       item.addEventListener("command",()=>tm.switchToTab(tab));popup.append(item);
+      }
+     });
+     id(d,"mail-menubar")?.append(state.add(menu));
+     for(const event of ["TabSelect","TabOpen","TabClose","TabMove","TabAttrModified"])
+      state.listen(id(d,"tabmail"),event,update,true);
+     watch(id(d,"tabmail-tabs"),{subtree:true,attributes:true,attributeFilter:["label","selected"]});
+    }else{
+     state.count=make(d,"span","cbCount");bar.append(state.count);
+     id(d,"mail-toolbox").after(bar);
+    }
+    bar.append(button(d,"settings",tr("Ustawienia ClassicBird","ClassicBird settings"),()=>emit({kind:"settings"}),true));
+    if(primary){
+     // Measure the visible controls after flex has sized the search box.
+     // A hidden Get button has a zero rectangle when switching tabs.
+     const fit=()=>{
+      if(!bar.isConnected||!bar.clientWidth)return;
+      bar.removeAttribute("cb-fit");
+      for(const size of ["tight","short","icons","small"]){
+       if(bar.scrollWidth<=bar.clientWidth+1)break;
+       bar.setAttribute("cb-fit",size);
+      }
+     };
+     const observer=new w.ResizeObserver(fit);
+     observer.observe(bar);observer.observe(state.select);
+     const visibility=new w.MutationObserver(fit);
+     visibility.observe(root,{attributes:true,attributeFilter:["cb-mail"]});
+     visibility.observe(state.fallback.field,{attributes:true,attributeFilter:["hidden"]});
+     visibility.observe(state.select,{attributes:true,attributeFilter:["hidden"]});
+     state.unload.push(()=>{observer.disconnect();visibility.disconnect();});
+     fit();
+    }
+    state.listen(w,"keydown",e=>{
+     if([...docs.keys()].some(doc=>doc.defaultView?.browsingContext?.topChromeWindow===w&&doc.querySelector(".cbNoteEditor[open]")))return;
+     if(e.key==="F7"&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.shiftKey){
+      e.preventDefault();e.stopImmediatePropagation();if(primary)state.advanced();else emit({kind:"search"});
+     }
+     if(e.key==="Escape"&&!e.defaultPrevented){
+      const browser=primary?id(d,"tabmail")?.currentAbout3Pane?.messageBrowser:id(d,"messageBrowser");
+      if(docs.get(browser?.contentDocument)?.escapeFiles?.()){e.preventDefault();e.stopImmediatePropagation();return;}
+     }
+     if(!primary&&e.key==="Escape"&&!e.defaultPrevented&&!e.target.closest?.("input,textarea,select")&&!d.querySelector('[panelopen="true"],[open="true"]')){
+      e.preventDefault();w.close();
+     }
+    },true);
+   }else if(kind==="pane"){
+    if(o.buttons.includes("new"))root.setAttribute("cb-has-compose","true");
+    id(d,"folderPaneHeaderBar")?.append(state.add(make(d,"span","cbFolderTitle",tr("Foldery","Folders"))));
+    bindPaneLayout(w,state);
+    notePane(w,state);
+    balanceColumns(w,state);
+    bindReader(w,state,top);
+    state.listen(w,"folderURIChanged",update);
+    state.listen(w,"pageshow",update);
+    state.listen(w,"select",update,true);
+    state.listen(w,"command",update,true);
+    state.listen(w,"click",update,true);
+    watch(id(d,"threadPaneFolderCountContainer"),{subtree:true,childList:true,characterData:true});
+    watch(id(d,"quickFilterBarContainer"),{subtree:true,attributes:true,attributeFilter:["aria-pressed","pressed","checked"]});
+    watch(id(d,"messageBrowser"),{attributes:true,attributeFilter:["hidden"]});
+    const filters=state.add(make(d,"div","cbStrip"));
+    for(const [k,pl,en] of [["clear","Wszystkie","All"],["unread","Nieprzeczytane","Unread"],["starred","Oflagowane","Starred"],["attachment","Z załącznikami","Attachments"]])
+     filters.append(button(d,k,tr(pl,en),()=>{
+      const q=w.quickFilterBar,f=q.filterer;f.clear();f.visible=k!=="clear";
+      for(const key of ["unread","starred","attachment","addrBook"]){
+       const v=key===k?true:null;f.setFilterValue(key,v);q.updateFiltersSettings(key,v);
+      }
+      const box=id(d,"qfb-qs-textbox");if(box?.overrideSearchTerm)box.overrideSearchTerm("");
+      q.reflectFiltererState();q.updateSearch();update();
+     }));
+    id(d,"threadPane").append(filters);state.filters=filters;
+   }else if(kind==="message"){
+    try{setupHeader(w,state);}catch(e){console.error("ClassicBird header",e);}
+    try{installFiles(w,state,top);}catch(e){console.error("ClassicBird attachments",e);}
+    noteReader(w,state);
+    if(o.darkText)darkText(w,state);
+    if(!o.quick)return state;
+    const row=state.add(make(d,"div","cbQuick")),input=make(d,"textarea","cbDraft");
+    input.rows=1;input.placeholder=tr("Napisz szybką odpowiedź…   Ctrl+Enter otwiera edytor","Write a quick reply…   Ctrl+Enter opens the editor");
+    input.setAttribute("aria-label",tr("Szybka odpowiedź","Quick reply"));
+    let openReply;
+    const toggle=button(d,"reply",tr("Szybka odpowiedź","Quick reply"),()=>expand(true));
+    const actions=make(d,"div","cbQuickActions");
+    const expand=on=>{
+     toggle.hidden=on;toggle.setAttribute("aria-expanded",String(on));
+     actions.hidden=input.hidden=!on;
+     toggle.querySelector("span").textContent=tr("Szybka odpowiedź","Quick reply")+(input.value?tr(" · szkic"," · draft"):"");
+     if(on)input.focus();
+    };
+    input.rows=3;
+    expand(false);
+    const sync=()=>{
+     const uri=w.gMessageURI;
+     const pending=[...requests.values()].some(r=>r.uri===uri);
+     if(openReply)openReply.disabled=pending;
+     for(const b of actions.querySelectorAll("button"))b.disabled=pending;
+     if(!input.value&&input.hidden)expand(false);
+     const hide=!uri||!w.gMessage?.folder;if(row.hidden!==hide)row.hidden=hide;
+     if(state.uri!==uri){state.uri=uri;input.value=drafts.get(uri)||"";expand(false);}
+     if(openReply)openReply.hidden=hide||!input.value.trim();
+    };
+    state.sync=sync;state.listen(w,"MsgLoaded",()=>{sync();update();});
+    state.listen(w,"MsgLoading",()=>{row.hidden=true;if(openReply)openReply.hidden=true;});
+    state.listen(input,"focus",sync);
+    input.addEventListener("input",()=>{if(input.value){drafts.set(state.uri,input.value);if(drafts.size>50)drafts.delete(drafts.keys().next().value);}else drafts.delete(state.uri);openReply.hidden=row.hidden||!input.value.trim();});
+    const reply=(mode="sender")=>{
+     if(openReply.disabled)return;
+     if(state.uri!==w.gMessageURI||!w.gMessage){warn(top,missing());return;}
+     const request=++serial;
+     try{
+      const h=ext.messageManager.convert(w.gMessage);
+      if(!h||!fire||mail(h.id).messageId!==w.gMessage.messageId)throw Error("CB_MISSING");
+      requests.set(request,{mode,win:top,uri:state.uri,text:input.value});
+      openReply.disabled=true;sync();
+      Promise.resolve(emit({kind:"reply",mode,request,id:h.id,text:input.value})).catch(()=>done(request,false));
+     }catch{if(requests.has(request))done(request,false);else warn(top,missing());}
+    };
+    input.addEventListener("keydown",e=>{
+     if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();reply();}
+     e.stopPropagation();
+    });
+    openReply=button(d,"reply",tr("Otwórz odpowiedź","Review reply"),()=>reply());
+    state.add(openReply);openReply.classList.add("cbHeaderAction","cbReview");
+    openReply.setAttribute("aria-keyshortcuts","Control+Enter Meta+Enter");
+    if(state.headerActions)state.headerActions.firstElementChild.after(openReply);
+    else (id(d,"messageHeader")||id(d,"messagepane").parentElement).prepend(openReply);
+    actions.append(button(d,"reply",tr("Otwórz w edytorze","Open in editor"),()=>reply()),
+     button(d,"all",tr("Odpowiedz wszystkim","Reply all"),()=>reply("all")),
+     button(d,"attach",tr("Dodaj załącznik…","Attach file…"),()=>reply("attach")),
+     button(d,"collapse",tr("Zwiń","Collapse"),()=>{expand(false);toggle.focus();}));
+    const quick=make(d,"select","cbTabs cbQuickTemplate");
+    quick.title=tr("Wstaw szablon jako tekst","Insert template as text");
+    quick.append(make(d,"option","",tr("Szablony…","Templates…")));
+    const quickList=[...o.snippets].sort((a,b)=>Number(b.pinned)-Number(a.pinned));
+    for(const s of quickList)quick.append(make(d,"option","",(s.pinned?"★ ":"")+s.title));
+    quick.append(make(d,"option","",tr("Zarządzaj…","Manage…")));
+    quick.onchange=()=>{
+     const s=quickList[quick.selectedIndex-1];quick.selectedIndex=0;
+     if(!s){emit({kind:"templates"});return;}
+     if(/\{(imie|nazwisko|email|firma)\}/.test(s.body)&&!w.confirm(tr("W szybkiej odpowiedzi trzeba ręcznie uzupełnić zmienne odbiorcy. Kontynuować?","Recipient variables require manual completion here. Continue?")))return;
+     input.setRangeText(s.body.replaceAll("{data}",new Date().toLocaleDateString(o.lang)),input.selectionEnd,input.selectionEnd,"end");
+     input.dispatchEvent(new w.Event("input",{bubbles:true}));input.focus();emit({kind:"usedTemplate",id:s.id});
+    };
+    actions.prepend(quick);
+    row.append(toggle,input,actions);state.collapse=()=>expand(false);
+    id(d,"attachmentView").after(row);sync();
+   }else if(kind==="compose"){
+    const bar=id(d,"composeToolbar2"),box=id(d,"composeContentBox");
+    if(!bar||!box)return state;
+    // Window-local user sheet, separate from the MIME document and undo history.
+    let removeSheet=()=>{};
+    function paintEditor(){
+     removeSheet();
+     const frame=id(d,"messageEditor"),view=frame?.contentWindow;
+     if(!view||!frame.contentDocument?.body)return;
+     const palette=w.getComputedStyle(root);
+     const bg=palette.getPropertyValue("--cb-bg"),ink=palette.getPropertyValue("--cb-ink"),accent=palette.getPropertyValue("--cb-blue");
+     const rules=`
+       html { background-color:${bg} !important; color:${ink}; }
+       body:not([bgcolor]):not([style*="background"]) {background-color:${bg}!important}
+       body:not([text]):not([style*="color"]):not([bgcolor]):not([style*="background"]) {color:${ink}!important}
+       body {margin:16px 21px!important}
+       .moz-signature {border-inline-start:3px solid ${accent};padding-inline-start:12px}
+     `;
+     try{
+      const utils=view.windowUtils,uri="data:text/css;charset=utf-8,"+encodeURIComponent(rules);
+      utils.loadSheetUsingURIString(uri,utils.USER_SHEET);
+      removeSheet=()=>{try{utils.removeSheetUsingURIString(uri,utils.USER_SHEET);}catch{}};
+     }catch(e){console.warn("ClassicBird editor style",e);}
+    }
+    state.unload.push(()=>removeSheet());
+    state.listen(w,"compose-editor-ready",paintEditor);
+    state.listen(id(d,"messageEditor"),"load",paintEditor,true);
+    state.listen(w.matchMedia("(prefers-color-scheme: dark)"),"change",paintEditor);
+    paintEditor();
+    const label=tr("Szablony","Templates");
+    const panel=state.add(make(d,"aside","cbTemplates"));
+    panel.hidden=true;panel.id="cbTemplates";panel.setAttribute("aria-label",label);box.append(panel);
+    const head=make(d,"div","cbTemplateHead");
+    const close=()=>{panel.hidden=true;pressed(toggle,false);toggle.setAttribute("aria-expanded","false");w.GetCurrentEditorElement()?.focus();};
+    const toggle=button(d,"templates",label,()=>{
+     if(!panel.hidden){close();return;}
+     panel.hidden=false;pressed(toggle,true);toggle.setAttribute("aria-expanded","true");
+     query.value="";render();query.focus();
+    });
+    toggle.setAttribute("aria-controls",panel.id);toggle.setAttribute("aria-expanded","false");
+    const signature=button(d,"signature",tr("Podpis","Signature"),()=>{
+     const editor=w.GetCurrentEditorElement();
+     const sig=editor.contentDocument.querySelector(".moz-signature:not(blockquote *)");
+     if(!sig){w.goDoCommand("cmd_account");return;}
+     editor.focus();editor.contentWindow.getSelection().collapse(sig,sig.childNodes.length);
+     sig.scrollIntoView({block:"nearest"});
+    });
+    signature.title=tr("Przejdź do podpisu lub skonfiguruj go w ustawieniach konta","Go to signature or configure it in account settings");
+    const theme=button(d,"sun",tr("Zmień motyw okna","Switch window theme"),()=>{
+     const dark=root.getAttribute("cb-theme")==="dark"||(root.getAttribute("cb-theme")==="system"&&w.matchMedia("(prefers-color-scheme: dark)").matches);
+     root.setAttribute("cb-theme",dark?"light":"dark");paintEditor();
+    },true);
+    const saveDraft=button(d,"saveDraft",tr("Zapisz szkic","Save draft"),()=>w.goDoCommand("cmd_saveAsDraft"));
+    const command=id(d,"cmd_saveAsDraft");
+    if(command){
+     const sync=()=>{saveDraft.disabled=command.getAttribute("disabled")==="true";};
+     const obs=new w.MutationObserver(sync);obs.observe(command,{attributes:true,attributeFilter:["disabled"]});
+     state.unload.push(()=>obs.disconnect());sync();
+    }
+    for(const b of [saveDraft,toggle,signature,theme]){
+     b.setAttribute("skipintoolbarset","true");b.classList.add("cbComposeAction");bar.append(state.add(b));
+    }
+    const exit=button(d,"closeTemplates","×",close);
+    exit.title=tr("Zamknij (Esc)","Close (Esc)");exit.setAttribute("aria-label",exit.title);
+    head.append(make(d,"strong","",label),exit);
+    const pinned=make(d,"div"),results=make(d,"div","cbTemplateList"),query=make(d,"input","cbQuery");
+    query.type="search";query.placeholder=tr("Szukaj w nazwie i treści…","Search name and text…");
+    query.setAttribute("aria-label",query.placeholder);
+    const manage=button(d,"settings",tr("Zarządzaj szablonami","Manage templates"),()=>emit({kind:"templates"}));
+    panel.append(head,pinned,query,results,manage);
+    const title=s=>make(d,"div","cbTemplateLabel",s);
+    const render=()=>{
+     const q=query.value.toLowerCase().trim();
+     const list=o.snippets.filter(s=>(!s.account||s.account===id(d,"msgIdentity")?.getAttribute("accountkey"))&&(!q||[s.title,s.body,s.category].some(x=>x.toLowerCase().includes(q))));
+     const add=(target,s)=>{
+      const item=make(d,"button","cbTemplateItem");item.type="button";item.title=s.body;
+      item.append(make(d,"strong","",(s.pinned?"★  ":"")+s.title),make(d,"span","",s.body.slice(0,200)));
+      item.onclick=()=>{
+       const ed=w.GetCurrentEditor();
+       if(!ed||ed.readonly||w.gWindowLocked)return;
+       try{if(fillTemplate(w,s))close();}catch(e){w.alert(String(e));}
+      };
+      target.append(item);
+     };
+     pinned.replaceChildren();results.replaceChildren();
+     const stars=list.filter(s=>s.pinned);
+     if(!q&&stars.length){
+      pinned.append(title(tr("Przypięte","Pinned")));for(const s of stars)add(pinned,s);
+     }
+     pinned.hidden=!pinned.childElementCount;
+     const visible=q?list:list.filter(s=>!s.pinned);
+     if(visible.length){
+      results.append(title(q?tr("Wyniki","Results"):stars.length?tr("Pozostałe szablony","Other templates"):label));
+      for(const s of visible)add(results,s);
+     }else if(!list.length)results.append(make(d,"p","",q?tr("Brak wyników.","No matches."):tr("Dodaj pierwszy szablon w ustawieniach poniżej.","Add your first template using the button below.")));
+    };
+    const identity=id(d,"msgIdentity");
+    if(identity){
+     const isDuplicate=item=>{
+      if(!item)return false;
+      const addr=(item.value||"").match(/<([^<>]+)>\s*$/)?.[1]||item.value||"";
+      return !!addr&&addr.trim().toLowerCase()===(item.getAttribute("description")||"").trim().toLowerCase();
+     };
+     const fix=()=>{
+      for(const item of identity.querySelectorAll("menuitem"))item.toggleAttribute("cb-repeat",isDuplicate(item));
+      identity.toggleAttribute("cb-repeat",isDuplicate(identity.selectedItem));
+      if(!panel.hidden)render();
+     };
+     const observer=new w.MutationObserver(fix);
+     observer.observe(identity,{childList:true,subtree:true,attributes:true,attributeFilter:["label","value","description","selected","accountkey"]});
+     state.listen(identity,"command",fix);
+     state.unload.push(()=>{observer.disconnect();identity.removeAttribute("cb-repeat");for(const item of identity.querySelectorAll("[cb-repeat]"))item.removeAttribute("cb-repeat");});
+     fix();
+    }
+    query.oninput=render;
+    query.onkeydown=e=>{
+     if(e.isComposing||e.ctrlKey||e.altKey||e.metaKey)return;
+     const first=panel.querySelector(".cbTemplateItem");
+     if(e.key==="Enter"||e.key==="ArrowDown"){
+      e.preventDefault();e.stopPropagation();
+      if(e.key==="Enter")first?.click();else first?.focus();
+     }
+    };
+    state.listen(w,"keydown",e=>{
+     if(panel.hidden||e.isComposing)return;
+     if(e.key==="Escape"){e.preventDefault();e.stopPropagation();close();}
+     else if(panel.contains(e.target)&&e.target.classList.contains("cbTemplateItem")&&["ArrowUp","ArrowDown"].includes(e.key)){
+      e.preventDefault();const items=[...panel.querySelectorAll(".cbTemplateItem")];
+      (items[items.indexOf(e.target)+(e.key==="ArrowDown"?1:-1)]||query).focus();
+     }
+    },true);
+
+   }
+   return state;
+  }
+  function fillTemplate(w,s){
+   const d=w.document,ed=w.GetCurrentEditor(),subject=id(d,"msgSubject");
+   const pill=d.querySelector("#toAddrContainer mail-address-pill");
+   const addr=pill?.emailAddress||"";
+   let name=pill?.displayName||"",company="";
+   if(addr){
+    try{
+     const {MailServices}=ChromeUtils.importESModule("resource:///modules/MailServices.sys.mjs");
+     const card=MailServices.ab.cardForEmailAddress(addr);
+     if(card){name=card.displayName||name;company=card.getProperty("Company","");}
+    }catch{}
+   }
+   const pieces=name.includes("@")?[]:name.trim().split(/\s+/);
+   const data={imie:pieces[0],nazwisko:pieces.slice(1).join(" "),email:addr,data:new Date().toLocaleDateString(o.lang),firma:company};
+   const lookup=(t,html=false)=>t.replace(/\{(imie|nazwisko|email|data|firma)\}/g,(token,key)=>{
+    const value=data[key]||token;
+    return html?value.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"):value;
+   });
+   const text=lookup(s.body),sub=lookup(s.subject);
+   if(/\{(imie|nazwisko|email|data|firma)\}/.test(text+(s.whole?sub:""))&&!w.confirm(tr("Nie wszystkie zmienne mają wartość. Wstawić z oznaczeniami do uzupełnienia?","Some variables are missing. Insert with placeholders?")))return false;
+   w.GetCurrentEditorElement().focus();
+   if(!ed.selection.isCollapsed)ed.selection.collapseToEnd();
+   if(s.format==="html"&&w.gMsgCompose?.composeHTML)ed.QueryInterface(Ci.nsIHTMLEditor).insertHTML(lookup(s.html,true));
+   else ed.insertText(text);
+   if(s.whole&&sub&&subject&&!subject.value.trim()){subject.value=sub;subject.dispatchEvent(new w.Event("input",{bubbles:true}));}
+   w.gContentChanged=true;
+   emit({kind:"usedTemplate",id:s.id});return true;
+  }
+  function paste(w,text){
+   const ed=w.GetCurrentEditor();if(!ed)throw Error("Editor unavailable");
+   w.GetCurrentEditorElement().focus();
+   ed.insertText(text);w.gContentChanged=true;
+  }
+  function release(d){
+   const state=docs.get(d);if(!state)return;
+   docs.delete(d);
+   for(const fn of state.unload)try{fn();}catch{}
+   for(const n of state.nodes)try{n.remove();}catch{}
+   try{
+    for(const k of ["cb-theme","cb-window","cb-hide-tabs","cb-mail","cb-no-spaces","cb-has-compose"])d.documentElement.removeAttribute(k);
+   }catch{}
+  }
+  function attachMessage(b){
+   const d=b?.contentDocument;
+   if(d?.documentURI==="about:message"&&id(d,"attachmentView")){const s=setupDoc(d,"message");s.fileChanged?.();s.sync?.();}
+  }
+  function refresh(w){
+   const d=w.document;if(w.closed||d.readyState!=="complete")return;
+   const kind=type(w);
+   if(kind==="mail:3pane"){
+    const tm=id(d,"tabmail");if(!tm?.currentTabInfo)return;
+    const s=setupDoc(d,"main"),a=tm.currentAbout3Pane;
+    const root=d.documentElement;
+    root.toggleAttribute("cb-hide-tabs",o.tabs==="never"||(o.tabs==="auto"&&tm.tabInfo.length===1));
+    root.toggleAttribute("cb-mail",!!a);
+    if(a)s.updateAccount?.();
+    root.toggleAttribute("cb-no-spaces",!!a&&!!o.hideSpaces);
+    const title=(a?.gFolder?.name||tm.currentTabInfo.title||"Mail")+"   –   ClassicBird";
+    if(s.title&&s.title.textContent!==title)s.title.textContent=title;
+    if(s.stats){
+     const f=a?.gFolder;
+     const counts=f&&!f.isServer?tr("Wiadomości: ","Messages: ")+f.getTotalMessages(false)+"     ·     "+tr("Nieprzeczytane: ","Unread: ")+f.getNumUnread(false):"";
+     if(s.stats.textContent!==counts)s.stats.textContent=counts;
+    }
+    const list=tm.tabInfo.map(t=>t.title||t.mode.name);
+    if(s.select&&s.labels!==JSON.stringify(list)){
+     s.labels=JSON.stringify(list);s.select.replaceChildren();
+     list.forEach((v,i)=>{const opt=make(d,"option","",v);opt.value=i;s.select.append(opt);});
+    }
+    if(s.select){
+     if(s.select.hidden!==(list.length<2))s.select.hidden=list.length<2;
+     const i=tm.tabInfo.indexOf(tm.currentTabInfo);
+     if(s.select.selectedIndex!==i&&d.activeElement!==s.select)s.select.selectedIndex=i;
+    }
+    if(!a||a.document?.readyState!=="complete")positionSearch(w,s,null);
+    if(a?.document?.readyState==="complete"&&id(a.document,"threadPane")){
+     const pane=setupDoc(a.document,"pane");
+     syncPane(a.document,pane);
+     positionSearch(w,s,a);
+     const f=a.quickFilterBar?.filterer?.filterValues||{};
+     for(const b of pane.filters.children)pressed(b,b.dataset.action==="clear"?!f.unread&&!f.starred&&!f.attachment:!!f[b.dataset.action]);
+     attachMessage(a.messageBrowser);
+    }
+   }else if(kind==="mail:messageWindow"){
+    const state=setupDoc(d,"reader"),r=reading.get(w.browsingContext.id);
+    if(r&&state.count&&(state.index!==r.index||state.resultSet!==r.ids)){
+     state.index=r.index;state.resultSet=r.ids;
+     state.count.textContent=(r.index+1)+" / "+r.ids.length;
+     for(const k of ["prev","next"])id(d,"cbBar").querySelector('[data-action="'+k+'"]').disabled=k==="prev"?r.index===0:r.index===r.ids.length-1;
+    }
+    attachMessage(id(d,"messageBrowser"));
+   }else if(kind==="msgcompose")setupDoc(d,"compose");
+   else if(kind==="mailnews:filterlist"||d.documentURI==="chrome://messenger/content/addressbook/aboutAddressBook.xhtml")setupDoc(d,"tool");
+  }
+  // One initial enumeration. Coalesce bursts of UI events by chrome window.
+  function schedule(win){
+   if(!o||!win||win.closed||queued.has(win))return;
+   const handle=win.setTimeout(()=>{
+    queued.delete(win);
+    if(!o||win.closed)return;
+    try{refresh(win);}catch(e){console.error("ClassicBird refresh",e);}
+   },0);
+   queued.set(win,handle);
+  }
+  function connect(win){
+   if(!win||win.closed||waiting.has(win))return;
+   if(win.document.readyState==="complete"&&win.document.documentURI!=="about:blank"){schedule(win);return;}
+   const ready=e=>{
+    if(e.target!==win.document||win.document.documentURI==="about:blank")return;
+    detach();schedule(win);
+   };
+   const detach=()=>{
+    waiting.delete(win);win.removeEventListener("load",ready,true);win.removeEventListener("unload",gone);
+   };
+   const gone=()=>{if(win.closed)detach();};
+   waiting.set(win,detach);win.addEventListener("load",ready,true);win.addEventListener("unload",gone);
+  }
+  const observer={observe(win,topic){
+   if(topic==="domwindowopened")connect(win);
+   if(topic==="domwindowclosed"){waiting.get(win)?.();queued.delete(win);}
+   if(topic==="mail-startup-done")schedule(win);
+  }};
+  function start(){
+   Services.prefs.addObserver(panePref,layoutObserver);Services.ww.registerNotification(observer);Services.obs.addObserver(observer,"mail-startup-done");watching=true;
+   for(const win of Services.wm.getEnumerator(null))connect(win);
+  }
+  function stop(){
+   if(watching){
+    Services.prefs.removeObserver(panePref,layoutObserver);Services.ww.unregisterNotification(observer);Services.obs.removeObserver(observer,"mail-startup-done");watching=false;
+   }
+   for(const off of [...waiting.values()])try{off();}catch{}
+   waiting.clear();
+   for(const [w,h] of queued)try{w.clearTimeout(h);}catch{}
+   queued.clear();
+   for(const d of [...docs.keys()])release(d);
+  }
+  const cleanup=()=>{
+   o=null;
+   for(const [d,st] of docs){
+    if(st.kind==="pane"&&originals.has(d)){
+     try{d.defaultView.paneLayout.messagePaneSplitter.isCollapsed=originals.get(d);}catch{}
+    }
+   }
+   owner.layout=null;stop();unregisterNotes();applyPrefs();drafts.clear();loading.clear();reading.clear();owner.updateReader=null;requests.clear();};
+  return {classicBird:{
+   async nativeImport(){const w=main();if(!w)throw Error("Open Thunderbird");w.focus();await w.toImport("addressBook");},
+   async nativeContacts(){const w=main();if(!w)throw Error("Open Thunderbird");w.focus();w.openTab("addressBookTab");},
+   onAction:new ExtensionCommon.EventManager({context,name:"classicBird.onAction",register(cb){fire=cb;return ()=>{fire=null;};}}).api(),
+   async configure(json){
+    const first=!o;
+    owner.cleanup=cleanup;owner.updateReader=schedule;
+    stop();unregisterNotes();o=JSON.parse(json);
+    if(first)for(const [k,v] of o.privateNotes||[])notes.set(k,v);
+    delete o.privateNotes;
+    registerNotes();
+    if(first){
+     const saved=o.rememberLayout?o.layoutChoice:null;
+     lastSide=saved?.lastSide==="right"?"right":"bottom";
+     mode=layouts.includes(saved?.mode)?saved.mode:"bottom";
+    }
+    owner.layout=k=>k==="current"?mode:applyLayout(k);
+    applyPrefs();applyLayout(mode,!first);start();
+   },
+   async layout(k){return owner.layout?.(k)||"bottom";},
+   async open(ids,index){
+    const w=openOne(mail(ids[index]));const key=w.browsingContext.id;
+    reading.set(key,{ids,index});owner.updateReader?.(w);
+   },
+   async show(id){MailUtils.displayMessageInFolderTab(mail(id));},
+   async finishNote(key,ok){finishNote(key,ok);},
+   async finishReply(request,tab){
+    const rec=requests.get(request);
+    if(!rec)return;
+    try{
+     if(tab<0)throw Error("No compose window");
+     if(rec.text)paste(ext.tabManager.get(tab).nativeTab,rec.text+"\n\n");
+     done(request,true);
+     if(rec.mode==="attach"){
+      const compose=ext.tabManager.get(tab).nativeTab;
+      compose.setTimeout(()=>compose.goDoCommand("cmd_attachFile"),0);
+     }
+    }catch{done(request,false);}
+   }
+  }};
+ }
+ onShutdown(){this.cleanup?.();}
+};
