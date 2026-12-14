@@ -1,12 +1,12 @@
 {
   "manifest_version":2,
   "name":"ClassicBird",
-  "description":"Compact mail workspace • Osobne okna, wyszukiwarka F7 i kompaktowy widok poczty.",
-  "version":"1.0rc8.1",
+  "description":"Compact mail layout, advanced search, private notes, templates and contact tools for Thunderbird.",
+  "version":"1.0rc8.6",
   "icons":{"48":"wing.svg","96":"wing.svg"},
   "browser_specific_settings":{"gecko":{"id":"classicbird@sailman.eu","strict_min_version":"153.0","strict_max_version":"162.*"}},
   "permissions":["accountsRead","messagesRead","storage","compose","addressBooks"],
-  "background":{"scripts":["common.js","clean.js","background.js"]},
+  "background":{"scripts":["languages.js","common.js","clean.js","background.js"]},
   "options_ui":{"page":"options.html","open_in_tab":false},
   "experiment_apis":{"classicBird":{"schema":"schema.json","parent":{"scopes":["addon_parent"],"paths":[["classicBird"]],"script":"native.js"}}}
 }

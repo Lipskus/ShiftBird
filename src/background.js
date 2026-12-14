@@ -71,7 +71,8 @@ async function setup(first=false){
  if(first)o.privateNotes=Object.entries(await api.storage.local.get(null)).filter(([k,v])=>k.startsWith("note:")&&typeof v==="string").map(([k,v])=>[k.slice(5),v]);
  o.layoutChoice=(await api.storage.local.get("layoutChoice")).layoutChoice;
  o.lang=resolveLang(o);
- o.names=Object.fromEntries(Object.entries(actions).map(([k,v])=>[k,v[o.lang==="pl"?0:1]]));
+ o.strings=cbLanguages[o.lang]||{};
+ o.names=Object.fromEntries(Object.entries(actions).map(([k,v])=>[k,translate(o.lang,...v)]));
  await api.classicBird.configure(JSON.stringify(o));
 }
 api.storage.onChanged.addListener(ch=>{if(ch.options||ch.library)setup().catch(console.error);});

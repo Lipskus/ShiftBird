@@ -8,8 +8,8 @@ window.addEventListener("unhandledrejection",e=>fail(e.reason));
 document.addEventListener("keydown",e=>{if(e.target.getAttribute("role")==="button"&&[" ","Enter"].includes(e.key)){e.preventDefault();e.target.click()}});
 function download(name,data,type="application/json"){const a=node("a");a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
 function filePick(accept,cb){const f=node("input");f.type="file";f.accept=accept;f.onchange=()=>{if(f.files.length)Promise.resolve(cb(f.files[0])).catch(fail)};f.click()}
-function form(title,content,submit,txt="Zapisz"){
- modal.innerHTML='<form><h3>'+E(title)+'</h3>'+content+'<p class=red id=err></p><div class=row style="margin-top:12px">'+G+'<button type=button id=cancel>Anuluj</button><button class=primary>'+E(txt)+'</button></div></form>';
+function form(title,content,submit,txt=tr("Zapisz")){
+ modal.innerHTML='<form><h3>'+E(title)+'</h3>'+content+'<p class=red id=err></p><div class=row style="margin-top:12px">'+G+("<button type=button id=cancel>"+tr("Anuluj")+"</button><button class=primary>")+E(txt)+'</button></div></form>';
  el("cancel").onclick=()=>modal.close();
  modal.querySelector("form").onsubmit=async e=>{e.preventDefault();const btn=e.target.querySelector(".primary");btn.disabled=true;try{await submit();modal.close()}catch(x){el("err").textContent=x.message;btn.disabled=false}};modal.showModal()
 }

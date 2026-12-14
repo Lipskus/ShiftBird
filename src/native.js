@@ -10,7 +10,7 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
   const pressed=(b,on)=>{if(b.getAttribute("aria-pressed")!==String(on))b.setAttribute("aria-pressed",on);};
   let o,fire,watching=false,serial=0;
   const waiting=new Map(), queued=new Map(), requests=new Map();
-  const tr=(pl,en)=>o.lang==="pl"?pl:en;
+  const tr=(pl,en)=>o.lang==="pl"?pl:o.strings?.[pl]??en;
   const id=(doc,k)=>doc.getElementById(k);
   const main=()=>Services.wm.getMostRecentWindow("mail:3pane");
   const type=w=>w.document.documentElement?.getAttribute("windowtype");
@@ -605,6 +605,239 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
    if(fallback.field.hidden!==lower)fallback.field.hidden=lower;
    if(!lower)fallback.sync();
   }
+  function setupQuota(d,state){
+   const panel=id(d,"quotaPanel"), label=id(d,"quotaLabel"), w=d.defaultView;
+   if(!panel||!label)return;
+   const tip=state.add(make(d,"div","cbQuotaTip"));
+   tip.id="cbQuotaDetails";
+   tip.setAttribute("role","tooltip");
+   tip.hidden=true;
+   const top=make(d,"div","cbQuotaRow"), percent=make(d,"strong");
+   top.append(make(d,"b","",tr("Przydział IMAP","IMAP quota")),percent);
+   const track=make(d,"div","cbQuotaTrack"), fill=make(d,"div");
+   track.append(fill);
+   const numbers=make(d,"div","cbQuotaRow"), used=make(d,"b"), limit=make(d,"b");
+   for(const [name,value] of [[tr("Wykorzystano","Used"),used],[tr("Limit","Limit"),limit]]){
+    const column=make(d,"div","cbQuotaAmount");
+    column.append(make(d,"span","",name),value);
+    numbers.append(column);
+   }
+   tip.append(top,track,numbers);
+   d.body.append(tip);
+   let nativeTitle="",hover=false,focus=false,off=false;
+   const original=label.getAttribute("aria-describedby");
+   function hide(){tip.hidden=true;}
+   // Thunderbird can hide its meter below the display threshold or before
+   // GETQUOTAROOT completes. Read only the active folder's cached response.
+   const extra=state.add(make(d,"button","cbQuotaExtra"));
+   extra.type="button";
+   extra.hidden=true;
+   extra.setAttribute("aria-describedby",tip.id);
+   panel.after(extra);
+   let cached=null,current=null,timer=0,attempt=0;
+   const folder=()=>id(d,"tabmail")?.currentAbout3Pane?.gFolder;
+   function readQuota(f){
+    try{
+     if(!f||f.isServer||f.server.type!=="imap")return null;
+     const entries=f.QueryInterface(Ci.nsIMsgImapMailFolder).getQuota();
+     let best=null;
+     for(const q of entries){
+      const size=Number(q.limit), n=Number(q.usage);
+      if(!/STORAGE/i.test(q.name)||!Number.isFinite(size)||size<=0||!Number.isFinite(n)||n<0)continue;
+      if(!best||n/size>best.n/best.size)best={n,size};
+     }
+     if(!best)return null;
+     const format=k=>typeof MailUtils.formatFileSize==="function"?
+      MailUtils.formatFileSize(k*1024):Cc["@mozilla.org/messenger;1"].createInstance(Ci.nsIMessenger).formatFileSize(k*1024);
+     return {percent:Math.floor(100*best.n/best.size),usage:format(best.n),limit:format(best.size)};
+    }catch{return null;}
+   }
+   function syncQuota(){
+    w.clearTimeout(timer);
+    const f=folder();
+    if(current!==f){hover=focus=false;hide();}
+    current=f;
+    cached=panel.hidden?readQuota(f):null;
+    extra.hidden=!cached;
+    if(cached){
+     const n=cached.percent;
+     extra.textContent=o.lang==="en"?n+"% full":tr("Zajęte ","Used ")+n+"%";
+     extra.style.setProperty("--cb-used",Math.min(n,100)+"%");
+     extra.classList.toggle("warning",n>=Services.prefs.getIntPref("mail.quota.mainwindow_threshold.warning",80));
+     extra.classList.toggle("critical",n>=Services.prefs.getIntPref("mail.quota.mainwindow_threshold.critical",95));
+    }
+    update();
+    const delays=[250,650,1500,3000,6000,12000];
+    if(panel.hidden&&f&&!f.isServer&&f.server.type==="imap"&&attempt<delays.length)
+     timer=w.setTimeout(syncQuota,delays[attempt++]);
+   }
+   state.checkQuota=(force=false)=>{
+    if(force||folder()!==current){attempt=0;syncQuota();}
+   };
+   state.listen(extra,"click",()=>{
+    if(current===folder()&&cached)label.click();
+    dismiss();
+   });
+   state.listen(extra,"mouseenter",()=>{hover=true;off=false;update();});
+   state.listen(extra,"mouseleave",()=>{hover=false;update();});
+   state.listen(extra,"focus",()=>{focus=extra.matches(":focus-visible");off=false;update();});
+   state.listen(extra,"blur",()=>{focus=false;update();});
+   state.unload.push(()=>w.clearTimeout(timer));
+   function update(){
+    const anchor=panel.hidden?extra:panel;
+    const args=panel.hidden?cached:d.l10n?.getAttributes(label)?.args;
+    if(!args||!Number.isFinite(args.percent)||args.usage==null||args.limit==null){
+     hide();return;
+    }
+    if(label.title){
+     nativeTitle=label.title;
+     label.removeAttribute("title");
+    }
+    label.setAttribute("aria-describedby",[original,tip.id].filter(Boolean).join(" "));
+    percent.textContent=args.percent+"%";
+    fill.style.width=Math.max(0,Math.min(100,args.percent))+"%";
+    used.textContent=String(args.usage);
+    limit.textContent=String(args.limit);
+    tip.classList.toggle("warning",anchor.classList.contains(panel.hidden?"warning":"alert-warning"));
+    tip.classList.toggle("critical",anchor.classList.contains(panel.hidden?"critical":"alert-critical"));
+    if(off||(!hover&&!focus)||anchor.hidden)return hide();
+    const r=anchor.getBoundingClientRect();
+    if(!r.width||!r.height)return hide();
+    tip.hidden=false;
+    tip.style.right=Math.max(10,Math.min(w.innerWidth-r.right,w.innerWidth-tip.offsetWidth-10))+"px";
+    tip.style.bottom=Math.max(8,Math.min(w.innerHeight-r.top+7,w.innerHeight-tip.offsetHeight-8))+"px";
+   }
+   const observer=new w.MutationObserver(()=>state.checkQuota(true));
+   observer.observe(panel,{attributes:true,attributeFilter:["hidden","class"]});
+   observer.observe(label,{attributes:true,attributeFilter:["title","data-l10n-args"]});
+   state.listen(panel,"mouseenter",()=>{hover=true;off=false;update();});
+   state.listen(panel,"mouseleave",()=>{hover=false;update();});
+   state.listen(label,"focus",()=>{focus=label.matches(":focus-visible");off=false;update();});
+   state.listen(label,"blur",()=>{focus=false;update();});
+   const dismiss=()=>{off=true;hide();};
+   state.listen(label,"click",dismiss);
+   state.listen(w,"blur",dismiss);
+   state.listen(w,"resize",()=>{if(!tip.hidden)update();});
+   state.listen(w,"keydown",e=>{if(e.key==="Escape"&&!tip.hidden)dismiss();});
+   state.unload.push(()=>{
+    observer.disconnect();
+    if(nativeTitle&&!label.title)label.title=nativeTitle;
+    if(original===null)label.removeAttribute("aria-describedby");
+    else label.setAttribute("aria-describedby",original);
+   });
+   state.checkQuota(true);
+  }
+  function setupRuleEditor(d,state){
+   const terms=id(d,"searchTermList"), actions=id(d,"filterActionList");
+   const mode=id(d,"booleanAndGroup"), settings=id(d,"applyFiltersSettings");
+   if(!terms||!actions||!mode||!settings)return;
+   const accept=d.querySelector("dialog")?.getButton("accept");
+   if(accept){
+    const previous=accept.label;
+    accept.label=tr("Zapisz regułę","Save rule");
+    state.unload.push(()=>{accept.label=previous;});
+   }
+   function heading(target,n,text){
+    const row=state.add(make(d,"div","cbRuleStep"));
+    const count=make(d,"span","cbStepCount");
+    row.append(make(d,"span","cbStepNumber",String(n)),make(d,"strong","",text),count);
+    target.before(row);
+    return count;
+   }
+   heading(settings,1,tr("Kiedy uruchamiać regułę?","When to run"));
+   const conditions=heading(mode,2,tr("Warunki","Conditions"));
+   const effects=heading(actions,3,tr("Działania","Actions"));
+   const warning=state.add(make(d,"div","cbAllWarning",tr(
+    "Ta reguła obejmie wszystkie wiadomości. Sprawdź działania przed zapisaniem.",
+    "This rule applies to every message. Review the actions before saving.")));
+   warning.setAttribute("role","status");
+   id(d,"searchTermBox").before(warning);
+   function refreshEditor(){
+    const all=mode.value==="matchAll";
+    for(const radio of mode.children)radio.toggleAttribute("cb-active",radio===mode.selectedItem);
+    warning.hidden=!all;
+    conditions.textContent=all?"":String(terms.querySelectorAll("richlistitem").length);
+    effects.textContent=String(actions.querySelectorAll("richlistitem").length);
+   }
+   const obs=new d.defaultView.MutationObserver(refreshEditor);
+   for(const list of [terms,actions])obs.observe(list,{childList:true});
+   obs.observe(mode,{attributes:true,attributeFilter:["value","disabled"]});
+   state.listen(mode,"command",refreshEditor);
+   state.listen(mode,"select",refreshEditor);
+   state.unload.push(()=>{obs.disconnect();for(const r of mode.children)r.removeAttribute("cb-active");});
+   refreshEditor();
+  }
+  function setupRules(d,state){
+   const list=id(d,"filterList"), search=id(d,"searchBox"), side=id(d,"filterActionButtons");
+   if(!list||!search||!side||!id(d,"activeColumn"))return;
+   const node=(name,text)=>state.add(make(d,"div",name,text));
+   const heading=node("cbRulesTitle",tr("Reguły wiadomości","Message rules"));
+   const count=node("cbRulesCount");
+   heading.append(count);
+   id(d,"filterHeader").before(heading);
+   id(d,"activeColumn").before(node("cbRuleAction",tr("Działanie","Action")));
+   id(d,"newButton").before(node("cbRuleGroup",tr("Reguła","Rule")));
+   id(d,"reorderTopButton").before(node("cbRuleGroup",tr("Kolejność","Order")));
+   const empty=node("cbRulesEmpty"), title=make(d,"strong"), hint=make(d,"span");
+   const icon=button(d,"filters","",()=>{},true).querySelector("svg");
+   if(icon)empty.append(icon);
+   empty.append(title,hint);
+   empty.setAttribute("role","status");
+   list.before(empty);
+   const A=Ci.nsMsgFilterAction;
+   const labels=new Map([
+    [A.MoveToFolder,tr("Przenieś","Move")],[A.CopyToFolder,tr("Kopiuj","Copy")],
+    [A.MarkRead,tr("Oznacz jako przeczytaną","Mark as read")],
+    [A.MarkUnread,tr("Oznacz jako nieprzeczytaną","Mark as unread")],
+    [A.MarkFlagged,tr("Dodaj gwiazdkę","Star")],[A.Delete,tr("Usuń","Delete")],
+    [A.AddTag,tr("Dodaj etykietę","Add tag")],[A.Forward,tr("Przekaż","Forward")],
+    [A.Reply,tr("Odpowiedz","Reply")],[A.StopExecution,tr("Zatrzymaj filtrowanie","Stop filtering")]
+   ]);
+   function summary(filter){
+    try{
+     if(!filter?.actionCount)return "—";
+     const action=filter.getActionAt(0);
+     let text=labels.get(action.type)||tr("Inne działanie","Other action");
+     if(action.type===A.MoveToFolder||action.type===A.CopyToFolder){
+      const folder=MailUtils.getExistingFolder(action.targetFolderUri);
+      const name=folder?.localizedName||folder?.name||folder?.prettyName;
+      if(name)text+=" → "+name;
+     }
+     return text+(filter.actionCount>1?"  +"+(filter.actionCount-1):"");
+    }catch{return "—";}
+   }
+   function sync(){
+    const rows=list.querySelectorAll("richlistitem");
+    const order=new Map(), filters=d.defaultView.gCurrentFilterList;
+    if(search.value.trim()&&filters){
+     for(let i=0;i<filters.filterCount;i++)order.set(filters.getFilterAt(i),i+1);
+    }
+    let active=0,position=0;
+    for(const row of rows){
+     position++;
+     row.setAttribute("cb-order",order.get(row._filter)||position);
+     row.setAttribute("cb-summary",summary(row._filter));
+     if(row.querySelector("checkbox")?.checked)active++;
+    }
+    count.textContent=tr("Włączone","Enabled")+"  "+active+" / "+rows.length;
+    empty.hidden=!!rows.length;
+    const filtered=!!search.value.trim();
+    title.textContent=filtered?tr("Brak wyników","No matches"):tr("Brak reguł dla tego konta","No rules for this account");
+    hint.textContent=filtered?tr("Zmień lub wyczyść nazwę filtra.","Change or clear the search."):
+     tr("Kliknij „Nowy”, aby automatycznie sortować wiadomości.","Choose New to sort incoming messages automatically.");
+   }
+   const observer=new d.defaultView.MutationObserver(sync);
+   observer.observe(list,{childList:true,subtree:true,attributes:true,attributeFilter:["label","checked","aria-checked","value"]});
+   state.listen(search,"input",sync);
+   state.unload.push(()=>{
+    observer.disconnect();
+    for(const row of list.querySelectorAll("[cb-summary]")){
+     row.removeAttribute("cb-summary");
+     row.removeAttribute("cb-order");
+    }
+   });
+   sync();
+  }
   function setupDoc(d,kind){
    if(docs.has(d))return docs.get(d);
    const w=d.defaultView,root=d.documentElement;
@@ -614,6 +847,8 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
    root.setAttribute("cb-theme",o.theme);root.setAttribute("cb-window",kind);
    const style=state.add(make(d,"style","",CSS));
    (d.head||root).append(style);
+   if(kind==="rules")setupRules(d,state);
+   if(kind==="ruleEditor")setupRuleEditor(d,state);
    const key=w.browsingContext.id;
    const top=w.browsingContext.topChromeWindow||w;
    const update=()=>schedule(top);
@@ -639,6 +874,7 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
      const logo=make(d,"img");logo.src=ext.rootURI.resolve("wing.svg");logo.width=23;
      state.title=make(d,"span");brand.append(logo,state.title);
      id(d,"unifiedToolbarContent")?.before(brand);
+     setupQuota(d,state);
      state.stats=state.add(make(d,"span","cbStats"));id(d,"status-bar")?.append(state.stats);
      const ab=id(d,"addressBookButton");
      if(ab)state.listen(ab,"click",e=>{if(!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&e.button===0){e.preventDefault();e.stopImmediatePropagation();execute(w,"contacts");}},true);
@@ -712,7 +948,10 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
     notePane(w,state);
     balanceColumns(w,state);
     bindReader(w,state,top);
-    state.listen(w,"folderURIChanged",update);
+    state.listen(w,"folderURIChanged",()=>{
+     if(id(top.document,"tabmail")?.currentAbout3Pane===w)docs.get(top.document)?.checkQuota?.(true);
+     update();
+    });
     state.listen(w,"pageshow",update);
     state.listen(w,"select",update,true);
     state.listen(w,"command",update,true);
@@ -996,6 +1235,7 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
     const root=d.documentElement;
     root.toggleAttribute("cb-hide-tabs",o.tabs==="never"||(o.tabs==="auto"&&tm.tabInfo.length===1));
     root.toggleAttribute("cb-mail",!!a);
+    s.checkQuota?.();
     if(a)s.updateAccount?.();
     root.toggleAttribute("cb-no-spaces",!!a&&!!o.hideSpaces);
     const title=(a?.gFolder?.name||tm.currentTabInfo.title||"Mail")+"   –   ClassicBird";
@@ -1033,7 +1273,9 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
     }
     attachMessage(id(d,"messageBrowser"));
    }else if(kind==="msgcompose")setupDoc(d,"compose");
-   else if(kind==="mailnews:filterlist"||d.documentURI==="chrome://messenger/content/addressbook/aboutAddressBook.xhtml")setupDoc(d,"tool");
+   else if(kind==="mailnews:filtereditor")setupDoc(d,"ruleEditor");
+   else if(kind==="mailnews:filterlist")setupDoc(d,"rules");
+   else if(d.documentURI==="chrome://messenger/content/addressbook/aboutAddressBook.xhtml")setupDoc(d,"tool");
   }
   // One initial enumeration. Coalesce bursts of UI events by chrome window.
   function schedule(win){

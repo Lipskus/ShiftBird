@@ -407,3 +407,151 @@ td.classicbirdnote-column{text-overflow:clip!important}
 #msgIdentity[cb-repeat] .menulist-description,#msgIdentity[cb-repeat] .menulist-label-description,#msgIdentity menuitem[cb-repeat] .menu-description {display:none!important}
 .cbQuickTemplate{max-width:145px;font:menu}
 #msgIdentity[cb-repeat]::part(description){display:none!important}
+
+/* Native filter manager. Keep the original list, menus and commands. */
+:root[cb-window="rules"] {
+ --cb-soft:color-mix(in srgb,var(--cb-ink) 74%,var(--cb-bg));
+ & body {padding:12px!important;background:var(--cb-bg)!important;color:var(--cb-ink)!important}
+ & .cbRulesTitle {display:flex;align-items:center;font-size:17px;font-weight:650;gap:12px;margin:0 2px 10px}
+ & .cbRulesCount {font-size:12px;color:var(--cb-blue);padding:3px 9px;border-radius:12px;background:var(--cb-hi)}
+ & #filterHeader {background:var(--cb-panel);border:1px solid var(--cb-line);border-radius:6px;padding:5px;gap:6px}
+ & :is(#serverMenu,#searchBox,#runFiltersFolder) {background-color:var(--cb-bg)!important;color:var(--cb-ink)!important;border:1px solid var(--cb-line)!important;border-radius:4px;min-height:28px}
+ & #searchBox {width:32%;min-width:165px}
+ & #filterListGrid {gap:12px;margin-top:3px}
+ & #filterListBox {min-width:0;position:relative}
+ & #filterListBox>hbox {align-items:center;min-height:26px;color:var(--cb-soft);font-size:12px}
+ & #filterList {background:var(--cb-bg)!important;border:1px solid var(--cb-line)!important;border-radius:5px;margin:0;appearance:none!important}
+ & #filterList treecols {background:var(--cb-panel);align-items:center;border-bottom:1px solid var(--cb-line);min-height:30px}
+ & #filterList treecol {background:transparent!important;color:var(--cb-ink)!important;border:0!important;font-weight:600}
+ & #nameColumn {padding-inline-start:36px}
+ & #filterList richlistitem {min-height:34px!important;align-items:center;margin:0;padding:0;font-size:13px;color:var(--cb-ink)!important}
+ & #filterList richlistitem::before {content:attr(cb-order);width:34px;text-align:center;color:var(--cb-soft);font-size:11px}
+ & #filterList richlistitem:nth-of-type(even) {background:var(--cb-zebra)}
+ & #filterList richlistitem:hover {background:var(--cb-panel)!important}
+ & #filterList richlistitem[selected] {background:var(--cb-hi)!important;box-shadow:inset 3px 0 var(--cb-blue)}
+ & #filterList :is(richlistitem checkbox,#activeColumn) {width:88px!important;order:3;justify-content:center;padding:0!important;margin:0}
+ & .cbRuleAction, & #filterList richlistitem::after {width:36%;box-sizing:border-box;padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;order:2;font-size:12px}
+ & .cbRuleAction {font-weight:600}
+ & #filterList richlistitem::after {content:attr(cb-summary);color:var(--cb-soft)}
+ & .cbRulesEmpty:not([hidden]) {display:flex;position:absolute;inset:56px 1px 42px;z-index:1;align-items:center;justify-content:center;flex-direction:column;gap:8px;pointer-events:none;color:var(--cb-soft);text-align:center}
+ & .cbRulesEmpty strong {font-size:15px;color:var(--cb-ink)}
+ & .cbRulesEmpty svg {width:36px;height:36px;stroke-width:1.6}
+ & #filterActionButtons {width:145px;gap:4px}
+ & #filterActionButtons>label, & #filterActionButtons>separator {display:none}
+ & .cbRuleGroup {font-size:12px;font-weight:600;color:var(--cb-soft);margin:5px 2px 2px}
+ & #deleteButton+.cbRuleGroup {border-top:1px solid var(--cb-line);padding-top:10px}
+ & :is(#filterActionButtons button,#newButton,#runFiltersButton) {margin:0;min-height:28px;border:1px solid var(--cb-line)!important;border-radius:4px;background:var(--cb-panel)!important;color:var(--cb-ink)!important}
+ & #filterActionButtons #newButton {background:#096acb!important;color:white!important;border-color:#207fdf!important}
+ & #filterActionButtons #newButton:hover {background:#0878df!important}
+ & #filterActionButtons button:enabled:hover,& #runFiltersButton:enabled:hover {background:var(--cb-hi)!important}
+ & #filterActionButtons #deleteButton:enabled:hover {color:#fff!important;background:#b33342!important}
+ & #filterActionButtons button:disabled,& #runFiltersButton:disabled {opacity:.55}
+ & #filterListBox>vbox {margin-top:5px}
+ & #runFiltersButton {padding:0 14px}
+}
+:root[cb-window="rules"] {
+ & body {margin:0!important;box-sizing:border-box;min-width:0!important;width:100%!important;font-size:13px}
+ & #filterList richlistitem {margin:0!important;background:var(--cb-bg);font-size:13px}
+ & #filterList treecol {appearance:none!important;font-size:12px}
+ & :is(#filterHeader,#filterListGrid) {min-width:0;margin-inline:0!important}
+ & #filterActionButtons {min-width:136px;width:136px}
+ & #filterActionButtons :is(button,toolbarbutton), & #runFiltersButton {font-size:13px}
+ & #serverMenu,& #runFiltersFolder {min-width:60px}
+ & #filterListBox>hbox {font-size:12px}
+ & #folderPickerPrefix {font-size:12px}
+ & #filterList treecols {padding:0!important}
+ & #filterList treecol {box-shadow:none!important}
+ & .cbRulesCount:empty {display:none}
+}
+
+/* IMAP quota details stay inside the mail window. */
+:root[cb-window="main"] {
+ & #quotaPanel {cursor:pointer;padding-inline:5px}
+ & #quotaPanel:hover {background:var(--cb-hi)!important}
+ & #quotaPanel stack {align-items:center}
+ & #quotaMeter {appearance:none!important;height:16px!important;block-size:16px!important;border-radius:4px;overflow:hidden;background:#293b51!important;border:1px solid var(--cb-line)!important}
+ & #quotaPanel #quotaMeter::-moz-progress-bar {background:#1767ad;opacity:1}
+ & #quotaPanel.alert-warning #quotaMeter::-moz-progress-bar {background:#995a07}
+ & #quotaPanel.alert-critical #quotaMeter::-moz-progress-bar {background:#b33147}
+ & #quotaPanel #quotaLabel {background:transparent!important;cursor:pointer;font-size:11px!important;line-height:16px;color:white!important;font-weight:600;text-shadow:0 1px 2px #000,0 0 3px #000;margin:0!important;padding:0!important}
+ & .cbQuotaTip {
+  --cb-quota:var(--cb-blue);
+  position:fixed;z-index:2147483646;pointer-events:none;box-sizing:border-box;
+  width:264px;max-width:calc(100vw - 20px);padding:13px 15px;
+  color:var(--cb-ink);background:var(--cb-panel);border:1px solid var(--cb-line);
+  box-shadow:0 5px 20px #0004;border-radius:8px;font-size:13px;line-height:1.35;
+  white-space:normal;overflow-wrap:anywhere;
+ }
+ & .cbQuotaTip[hidden]{display:none!important}
+ & .cbQuotaTip.warning {--cb-quota:light-dark(#985800,#ffc65b)}
+ & .cbQuotaTip.critical {--cb-quota:light-dark(#bf193b,#ff8190)}
+ & .cbQuotaRow {display:flex;justify-content:space-between;align-items:center;gap:12px}
+ & .cbQuotaRow strong {color:var(--cb-quota);font-size:16px}
+ & .cbQuotaTrack {height:6px;border-radius:4px;overflow:hidden;margin:9px 0 12px;background:var(--cb-line)}
+ & .cbQuotaTrack div {height:100%;background:var(--cb-quota);border-radius:4px}
+ & .cbQuotaAmount {display:grid;gap:2px;font-variant-numeric:tabular-nums}
+ & .cbQuotaAmount:last-child {text-align:end}
+ & .cbQuotaAmount span {font-size:11px;color:color-mix(in srgb,var(--cb-ink) 76%,var(--cb-panel))}
+}
+:root[cb-window="main"] .cbQuotaExtra {
+ --cb-fill:#1767ad;
+ appearance:none!important;align-self:center;cursor:pointer;margin:0 5px!important;
+ padding:0 6px!important;min-height:16px!important;min-width:98px;
+ border:1px solid var(--cb-line)!important;border-radius:4px;
+ color:white!important;font:600 11px/16px system-ui!important;text-shadow:0 1px 2px #000;
+ background:linear-gradient(to right,var(--cb-fill) var(--cb-used),#293b51 var(--cb-used))!important;
+ &.warning {--cb-fill:#995a07}
+ &.critical {--cb-fill:#b33147}
+ &:hover {border-color:var(--cb-blue)!important}
+ &[hidden] {display:none!important}
+}
+
+/* Rule editor. Thunderbird owns the controls and validation. */
+:root[cb-window="ruleEditor"] {
+ & body, & dialog {font-size:13px!important;color:var(--cb-ink)!important;background:var(--cb-bg)!important}
+ & dialog {padding:12px 16px!important;overflow:auto}
+ & #filterNameBox {background:var(--cb-panel);border:1px solid var(--cb-line);border-radius:6px;padding:7px;gap:8px;align-items:center;margin-bottom:6px}
+ & #filterNameLabel {font-weight:600}
+ & :is(menulist,input:not([type=checkbox],[type=radio]),.small-button) {
+  background-color:var(--cb-bg)!important;color:var(--cb-ink)!important;
+  border:1px solid var(--cb-line)!important;border-radius:4px!important;min-height:29px;font-size:13px!important;
+ }
+ & :is(menulist,input,.small-button):focus-visible {outline:2px solid var(--cb-blue)!important;outline-offset:-1px}
+ & :is(menulist,.small-button):not([disabled]):hover {border-color:var(--cb-blue)!important;background-color:var(--cb-hi)!important}
+ & .cbRuleStep {display:flex;align-items:center;gap:8px;margin:6px 0;min-height:23px;font-size:14px}
+ & .cbStepNumber {color:var(--cb-blue);background:var(--cb-hi);font-size:12px;font-weight:700;border-radius:5px;width:22px;text-align:center;line-height:22px}
+ & .cbStepCount {color:var(--cb-blue);font-size:12px;font-weight:600}
+ & #applyFiltersSettings {padding:5px 8px;border:1px solid var(--cb-line);border-radius:5px;margin:0 0 4px;background:var(--cb-panel);min-width:0}
+ & #applyFiltersSettings>legend, & #filterActionsBox>label {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ & #applyFiltersSettings>vbox {display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;gap:2px 10px}
+ & #applyFiltersSettings>vbox>hbox:nth-child(2) {grid-column:span 2}
+ & #applyFiltersSettings checkbox {margin:4px}
+ & #booleanAndGroup {margin:0 0 6px;gap:5px}
+ & #booleanAndGroup radio {margin:0;padding:5px 7px;border-radius:4px;border:1px solid var(--cb-line);background:var(--cb-panel);align-items:center}
+ & #booleanAndGroup radio[selected="true"] {background:var(--cb-hi);border-color:var(--cb-blue)}
+ & #booleanAndGroup radio:hover {border-color:var(--cb-blue)}
+ & #searchTermListBox {min-block-size:146px}
+ & #filterActionsBox {min-block-size:108px}
+ & :is(#searchTermList,#filterActionList) {appearance:none!important;border:1px solid var(--cb-line)!important;border-radius:5px;margin:0;background:var(--cb-zebra)!important;color:var(--cb-ink)!important;min-height:52px!important}
+ & :is(#searchTermList,#filterActionList) richlistitem {margin:0!important;padding:5px!important;background:var(--cb-panel)!important;color:var(--cb-ink)!important;border-bottom:1px solid var(--cb-line)}
+ & .small-button {min-width:32px!important;width:32px!important;padding:0!important;color:var(--cb-blue)!important}
+ & .small-button[disabled] {opacity:.45}
+ & .remove-small-button:not([disabled]):hover {color:light-dark(#a11d37,#ff9d9d)!important}
+ & #gray_horizontal_splitter {background:var(--cb-line)!important;border:0!important;height:3px;margin:7px 0 0}
+ & #gray_horizontal_splitter:hover {background:var(--cb-blue)!important}
+ & .cbAllWarning {color:light-dark(#894900,#ffcd77);font-size:12px;margin:1px 0 5px}
+ & .cbAllWarning[hidden] {display:none!important}
+ & #statusbar {color:light-dark(#894900,#ffcd77)}
+}
+:root[cb-window="ruleEditor"] {
+ & #booleanAndGroup radio[cb-active] {background:var(--cb-hi);border-color:var(--cb-blue)}
+ & .cbStepCount:not(:empty) {padding:1px 6px;border:1px solid var(--cb-line);border-radius:8px}
+ & #filterName, & richlistitem :is(input[type=text],input.search-value-input,menulist,.small-button) {box-sizing:border-box!important;min-height:28px!important;padding-block:2px!important}
+ & richlistitem :is(menulist,.small-button) {background-color:var(--cb-bg)!important}
+ & richlistitem .small-button:not([disabled]) {background:var(--cb-hi)!important;color:var(--cb-blue)!important}
+ & #filterName {height:31px}
+ & #searchTermListBox {block-size:172px}
+ & #filterActionsBox {block-size:130px}
+ & #gray_horizontal_splitter {min-height:3px!important}
+ & dialog::part(dialog-button) {min-height:29px;font-size:13px;border-radius:4px;padding-inline:12px}
+}

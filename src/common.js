@@ -8,7 +8,14 @@ const actions={
  forward:["Przekaż","Forward"], archive:["Archiwizuj","Archive"],delete:["Usuń","Delete"],spam:["Spam","Junk"],
  contacts:["Kontakty","Contacts"],templates:["Szablony","Templates"],filters:["Filtry","Filters"],calendar:["Kalendarz","Calendar"],print:["Drukuj","Print"]
 };
-const resolveLang=o=>o.lang==="auto"?(api.i18n.getUILanguage().startsWith("pl")?"pl":"en"):o.lang;
+const resolveLang=o=>{
+ const code=(o.lang==="auto"?api.i18n.getUILanguage():o.lang||"en").toLowerCase().split(/[-_]/)[0];
+ if(code==="no"||code==="nn")return "nb";
+ return code==="pl"||Object.hasOwn(cbLanguages,code)?code:"en";
+};
+function translate(code,pl,en){
+ return code==="pl"?pl:cbLanguages[code]?.[pl]??en??cbLanguages.en[pl]??pl;
+}
 const prefs=async()=>{
  const {options:saved={},manualColumns=false}=await api.storage.local.get(["options","manualColumns"]);
  // RC2 saved the default compact layout even when changing unrelated options.
@@ -19,7 +26,7 @@ const prefs=async()=>{
  return {...defaults,...saved,balanceColumns:!manualColumns,compactHeader:saved.headerChoiceVersion===3&&!!saved.compactHeader};
 };
 let lang="pl";
-function tr(pl,en){return lang==="pl"?pl:en;}
+function tr(pl,en){return translate(lang,pl,en);}
 function applyTheme(o){
   lang=resolveLang(o);
   document.documentElement.lang=lang;

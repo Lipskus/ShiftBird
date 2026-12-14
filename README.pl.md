@@ -7,7 +7,7 @@
 
 ClassicBird przywraca w Thunderbirdzie klasyczny układ poczty z gęstą listą wiadomości. Dopisz prywatną notatkę do maila, wstaw gotową odpowiedź i porównaj duplikaty kontaktów przed zapisaniem ich w książce adresowej.
 
-**[Pobierz ClassicBird 1.0rc8.1 · XPI](https://github.com/Lipskus/ClassicBird/raw/main/downloads/ClassicBird-1.0rc8.1.xpi)** &nbsp; · &nbsp; Wersja przedpremierowa &nbsp; · &nbsp; Thunderbird Desktop 153–162 &nbsp; · &nbsp; [SHA-256](downloads/SHA256SUMS)
+**[Pobierz ClassicBird 1.0rc8.6 · XPI](https://github.com/Lipskus/ClassicBird/raw/main/downloads/ClassicBird-1.0rc8.6.xpi)** &nbsp; · &nbsp; Wersja przedpremierowa &nbsp; · &nbsp; Thunderbird Desktop 153–162 &nbsp; · &nbsp; [SHA-256](downloads/SHA256SUMS)
 
 [![Notatka w kolumnie listy i nad treścią wiadomości](docs/images/inbox.png)](docs/images/inbox.png)
 
@@ -42,10 +42,24 @@ W pełnym edytorze pola `{imie}`, `{nazwisko}`, `{firma}` i `{email}` dotyczą p
 
 **Cofnij ostatni import** pomija kontakty zmienione po imporcie. Kolejny import zastępuje historię poprzedniego.
 
+## Reguły i pojemność skrzynki
+
+Wybierz **Filtry → Nowy**, określ moment uruchomienia reguły i dodaj warunki oraz działania. Przed zapisem sprawdź, czy reguła ma obejmować wszystkie wiadomości.
+
+[![Edytor reguły z dwoma warunkami](docs/images/rule-editor.png)](docs/images/rule-editor.png)
+
+Najedź na [wskaźnik pojemności IMAP](docs/images/imap.png), aby zobaczyć zajęte miejsce i limit. Jeśli serwer podaje limit pamięci, ClassicBird potrafi go wyświetlić również poniżej standardowego progu Thunderbirda.
+
+## Język dodatku
+
+W **Ustawieniach ClassicBird → Język dodatku** zostaw tryb automatyczny lub wybierz język i kliknij **Zapisz ustawienia**. Otwórz ponownie wcześniej otwarte okna dodatku. Własne menu i pola Thunderbirda zachowują język programu.
+
+Polski · English · Deutsch · Français · Español · Italiano · Português · Русский · Українська · Svenska · Dansk · Norsk bokmål
+
 ## Instalacja
 
 1. Sprawdź wersję programu w menu **Pomoc → O programie Thunderbird**. Zapisz szkice i wykonaj kopię profilu.
-2. [Pobierz plik XPI](https://github.com/Lipskus/ClassicBird/raw/main/downloads/ClassicBird-1.0rc8.1.xpi) i pozostaw go bez rozpakowywania.
+2. [Pobierz plik XPI](https://github.com/Lipskus/ClassicBird/raw/main/downloads/ClassicBird-1.0rc8.6.xpi) i pozostaw go bez rozpakowywania.
 3. Otwórz **Dodatki i motywy → Rozszerzenia → ⚙ → Zainstaluj dodatek z pliku…** i wskaż pobrany plik.
 4. Przejrzyj [uprawnienia](docs/privacy.md) i potwierdź instalację. W ustawieniach ClassicBird wybierz układ i przyciski paska narzędzi.
 

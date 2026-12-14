@@ -7,7 +7,7 @@
 
 ClassicBird brings a compact, three-pane inbox to Thunderbird. Keep a reminder beside a message, insert a saved reply while you write, and check duplicate contacts before they reach your address book.
 
-**[Download ClassicBird 1.0rc8.1 · XPI](https://github.com/Lipskus/ClassicBird/raw/main/downloads/ClassicBird-1.0rc8.1.xpi)** &nbsp; · &nbsp; Release candidate &nbsp; · &nbsp; Thunderbird Desktop 153–162 &nbsp; · &nbsp; [SHA-256](downloads/SHA256SUMS)
+**[Download ClassicBird 1.0rc8.6 · XPI](https://github.com/Lipskus/ClassicBird/raw/main/downloads/ClassicBird-1.0rc8.6.xpi)** &nbsp; · &nbsp; Release candidate &nbsp; · &nbsp; Thunderbird Desktop 153–162 &nbsp; · &nbsp; [SHA-256](downloads/SHA256SUMS)
 
 [![ClassicBird inbox with a private reminder in the message list and reading pane](docs/images/inbox.png)](docs/images/inbox.png)
 
@@ -31,12 +31,24 @@ Pin frequent replies, group them by category and choose which account sees each 
 | [![Contacts in the light theme](docs/images/contacts.png)](docs/images/contacts.png) | [![Comparing an incoming contact with an existing card](docs/images/import.png)](docs/images/import.png) |
 | Choose columns, sort contacts and export a selection. | Compare fields before skipping, filling or replacing a match. |
 
-The main mail interface supports English and Polish. The template manager, contacts window and import wizard currently use Polish labels.
+## Message rules and IMAP storage
+
+Open **Filters → New** to choose when a rule runs, match conditions and add actions. The editor warns you when a rule matches every message.
+
+[![Rule editor with two subject conditions, Polish interface](docs/images/rule-editor.png)](docs/images/rule-editor.png)
+
+Hover over the [IMAP storage meter](docs/images/imap.png) to see usage and capacity. When the server reports a storage limit, ClassicBird can also show it below Thunderbird’s usual display threshold.
+
+## Languages
+
+Open **ClassicBird settings → Extension language**. Keep automatic detection or choose a language and click **Save settings**. Reopen any add-on windows that were already open. Thunderbird’s own menus and fields follow the application language.
+
+Polski · English · Deutsch · Français · Español · Italiano · Português · Русский · Українська · Svenska · Dansk · Norsk bokmål
 
 ## Install
 
 1. Check your Thunderbird version under **Help → About Thunderbird**. Save drafts and back up your profile before trying this release candidate.
-2. [Download the XPI](https://github.com/Lipskus/ClassicBird/raw/main/downloads/ClassicBird-1.0rc8.1.xpi). Leave the file compressed.
+2. [Download the XPI](https://github.com/Lipskus/ClassicBird/raw/main/downloads/ClassicBird-1.0rc8.6.xpi). Leave the file compressed.
 3. Open **Add-ons and Themes → Extensions → ⚙ → Install Add-on From File…** and select the XPI.
 4. Review the [permissions](docs/privacy.md) before confirming. Open ClassicBird settings to choose the layout and toolbar buttons.
 

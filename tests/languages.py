@@ -1,0 +1,54 @@
+"""Language resolution, page initialization, data preservation and import checks."""
+from pathlib import Path
+import os
+from playwright.sync_api import sync_playwright
+
+root = Path(__file__).resolve().parents[1] / 'src'
+locales = 'pl en de fr es it pt ru uk sv da nb'.split()
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM'))
+    for code in locales:
+        page = browser.new_page(viewport={'width': 1280, 'height': 820})
+        errors = []
+        page.on('pageerror', lambda e: errors.append(str(e)))
+        page.set_default_timeout(3000)
+        page.add_init_script('window.code="'+code+'";'+"""
+        window.data={options:{lang:'auto'},library:{items:[{id:"s",title:"Nowy kontakt",body:"Kontakty",format:"text"}],categories:[]}};
+        window.browser={
+          i18n:{getUILanguage:()=>code==='nb'?'no-NO':code+'-XX'},
+          storage:{local:{get:async()=>structuredClone(data),set:async v=>Object.assign(data,v)},onChanged:{addListener(){}}},
+          accounts:{list:async()=>[]}, addressBooks:{list:async()=>[{id:'test',name:'Kontakty',contacts:[],mailingLists:[]}]},
+          runtime:{connect:()=>({onMessage:{addListener(){}}}),onMessage:{addListener(){}},sendMessage:async()=>''},
+          classicBird:{layout:async()=>'bottom'}
+        };""")
+        for view in ['options','search','templates','contacts']:
+            page.goto((root/(view+'.html')).as_uri())
+            page.wait_for_function("document.documentElement.lang===code && typeof cbLanguages!=='undefined'")
+            if view=='options':
+                assert page.locator('#lang option').count()==13
+                page.select_option('#lang','uk')
+                assert page.evaluate('document.documentElement.lang')=='uk'
+                page.select_option('#lang','auto')
+                assert page.evaluate('document.documentElement.lang')==code
+                assert page.evaluate("resolveLang({lang:'xx'})")== 'en'
+            if view=='templates':
+                assert page.input_value('#name')=='Nowy kontakt'
+            if view=='contacts':
+                assert page.evaluate('guess("Imię")')=='FirstName'
+                assert page.evaluate('guess(labels.FirstName)')=='FirstName'
+                for field in ('FirstName','LastName','Company','JobTitle','Department','WorkCity','WorkZipCode'):
+                    assert page.evaluate('k=>guess(labels[k])',field)==field, (code,field)
+                assert page.evaluate('guess("Прізвище")')=='LastName'
+                assert page.evaluate('guess("Фамилия")')=='LastName'
+                assert page.evaluate('guess("???")')==''
+                page.click('[data-act=import]')
+                page.wait_for_selector('#drop')
+                assert page.locator('.step').count()==5
+            if view in ('templates','contacts'):
+                assert not page.locator('#toast').is_visible(), page.locator('#toast').inner_text()
+            if os.getenv('CB_SCREENSHOTS'):
+                page.screenshot(path=os.getenv('CB_SCREENSHOTS')+'/'+code+view+'.png')
+            assert not errors, (code,view,errors)
+        print(code,'OK',flush=True)
+        page.close()
+    browser.close()

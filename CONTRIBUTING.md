@@ -29,6 +29,7 @@ python -m pip install playwright
 python -m playwright install chromium
 python tests/check.py
 python tests/studio.py
+python tests/languages.py
 ```
 
 Set `CHROMIUM` to an existing Chromium executable to skip the browser download. These tests use simulated Thunderbird APIs. Verify native changes in Thunderbird itself.
