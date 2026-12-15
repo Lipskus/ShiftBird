@@ -18,6 +18,12 @@ with sync_playwright() as pw:
  """)
  p.goto((root/'templates.html').as_uri())
  p.wait_for_selector('.entry')
+ assert p.evaluate("""() => {
+  const box=document.createElement('div');
+  renderUI(box,'<button onclick="bad()">OK</button><img src="https://example.test/x"><svg onload="bad()"><script>bad()</script></svg>');
+  return box.textContent==='OK'&&!box.querySelector('script,img,[onclick],[onload]')&&
+   cleanHTML('</template><img src=x onerror=bad()><b>ok</b>').endsWith('<b>ok</b>');
+ }""")
  p.click('[data-act=new]');p.fill('#name','Oferta');p.fill('#rich','Tekst testowy')
  p.click('[data-val=code]');p.fill('#source','<p><b>Zażółć</b></p><img src="https://example.com/a"><script>abc</script><a href="javascript:x" onclick="x()">ok</a>')
  p.click('[data-val=preview]');assert p.inner_text('#rich b')=='Zażółć'

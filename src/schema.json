@@ -66,10 +66,23 @@
             "type": "string",
             "enum": [
               "current",
+              "folder",
               "bottom",
               "right",
-              "window"
+              "window",
+              "date",
+              "flat",
+              "thread",
+              "view",
+              "density",
+              "columns",
+              "saveColumns"
             ]
+          },
+          {
+            "name": "data",
+            "type": "string",
+            "optional": true
           }
         ],
         "async": true

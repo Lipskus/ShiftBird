@@ -14,7 +14,14 @@ function addRule(field="subject",value=""){
  for(const [k,v] of Object.entries(fields))select.add(new Option(tr(...v),k));
  select.value=field;text.value=value;text.type="search";text.maxLength=256;text.placeholder=tr("Wpisz tekst…","Enter text…");
  remove.type="button";remove.title=tr("Usuń warunek","Remove condition");
- remove.onclick=()=>{if(el("conditions").children.length>1)row.remove();else text.value="";};
+ select.setAttribute("aria-label",tr("Warunki wyszukiwania","Search criteria"));
+ text.setAttribute("aria-label",tr("Wpisz tekst…","Enter text…"));
+ remove.setAttribute("aria-label",remove.title);
+ remove.onclick=()=>{
+  const next=row.nextElementSibling||row.previousElementSibling;
+  if(next){row.remove();next.querySelector("input").focus();}
+  else{text.value="";text.focus();}
+ };
  row.append(select,node("span",tr("zawiera","contains"),"muted"),text,remove);el("conditions").append(row);
  return text;
 }
@@ -224,8 +231,11 @@ function incoming(query){
  else el("conditions").querySelector("input")?.focus();
 }
 async function init(){
- applyTheme(await prefs());document.title=tr("Wyszukiwanie wiadomości","Message finder")+" – ClassicBird";
+ applyTheme(await prefs());document.title=tr("Wyszukiwanie wiadomości","Message finder")+" – ShiftBird";
  el("go").disabled=true;el("title").placeholder=tr("Nazwa wyszukiwania","Search name");
+ for(const [id,label] of Object.entries({prev:tr("Poprzednia strona"),next:tr("Następna strona"),saved:tr("Zapisane kryteria","Saved criteria"),period:tr("Dowolny okres","Any time"),title:el("title").placeholder})){
+  el(id).setAttribute("aria-label",label);
+ }
  for(const a of await api.accounts.list(true))account(a);
  groupState();addRule();paint();
  const initial=read();saved=(await api.storage.local.get("saved")).saved||[];menu();

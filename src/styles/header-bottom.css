@@ -1,0 +1,13 @@
+@media(min-width:1120px){
+ #messageHeader[cb-reader=inline][cb-modern]:not([cb-side]){
+  & .cbMeta{display:contents!important}
+  & .cbMeta>.cbAddressBrief,& #expandedtoRow{grid-area:3/1/4/2!important;align-self:start}
+  & .cbTimeline{grid-area:3/2/4/3!important;align-self:start;padding-top:3px}
+  & :is(#expandedccRow,#expandedbccRow,#expandedreply-toRow){grid-column:1/2!important}
+ }
+}
+/* Keep the native security control next to the subject in bottom preview. */
+#messageHeader[cb-reader][cb-modern]:not([cb-side]) #headerSubjectSecurityContainer:has(#cryptoBox:not([hidden])) {
+ & #expandedsubjectRow {flex:0 1 auto;min-width:0}
+ & #expandedButtonsBox {flex:none;align-self:center;margin-inline-start:6px}
+}

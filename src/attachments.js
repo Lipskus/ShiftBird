@@ -29,7 +29,7 @@
    }
    function nativeView(){
     root.toggleAttribute("cb-files",!original&&!box.hidden);
-    list.hidden=original;toggle.textContent=original?"ClassicBird":"Thunderbird";
+    list.hidden=original;toggle.textContent=original?"ShiftBird":"Thunderbird";
     sync();
     close();
    }

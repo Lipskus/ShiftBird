@@ -6,23 +6,52 @@ api.runtime.onConnect.addListener(port=>{
  layoutViews.add(port);
  port.onDisconnect.addListener(()=>layoutViews.delete(port));
 });
-async function panel(page,query=""){
+let optionsQueue=Promise.resolve(),settingsTab=null;
+api.tabs.onRemoved.addListener(id=>{if(settingsTab===id)settingsTab=null;});
+async function openSettings(route){
+ const path=api.runtime.getURL("options.html");
+ if(settingsTab!==null){
+  try{
+   const tab=await api.tabs.get(settingsTab);
+   if(tab.url&&tab.url.split("#")[0]!==path)throw Error("Tab changed");
+   await api.tabs.update(tab.id,{active:true});
+   await api.windows.update(tab.windowId,{focused:true}).catch(()=>{});
+   await api.runtime.sendMessage({type:"optionsRoute",route}).catch(()=>{});
+   return;
+  }catch{settingsTab=null;}
+ }
+ const suffix=["timeline","welcome","wizard"].includes(route)?"#"+route:"";
+ const win=await api.windows.getLastFocused({windowTypes:["normal"]});
+ const tab=await api.tabs.create({windowId:win.id,url:path+suffix,active:true});
+ settingsTab=tab.id;
+}
+function panel(page,query=""){
+ if(page!=="options")return showPanel(page,query);
+ const result=optionsQueue.then(()=>openSettings(query));
+ optionsQueue=result.catch(()=>{});
+ return result;
+}
+async function showPanel(page,query=""){
+
  const old=handles.get(page);
  if(old){
    try{
     await api.windows.update(old,{focused:true});
+
     if(page==="search")await api.runtime.sendMessage({type:"focusSearch",query}).catch(()=>{});
     return;
    }catch{handles.delete(page);}
  }
  const search=page==="search";
  const info=await api.windows.create({url:api.runtime.getURL(page+".html"),type:"popup",
-   width:Math.min(screen.availWidth-20,search?1270:page==="options"?820:1440),height:Math.min(screen.availHeight-50,page==="options"?760:870)});
+   width:Math.min(screen.availWidth-20,search?1270:1440),height:Math.min(screen.availHeight-50,870)});
  handles.set(page,info.id);
 }
 api.windows.onRemoved.addListener(id=>{for(const [k,v] of handles)if(v===id)handles.delete(k);});
 let initialQuery="";
-api.runtime.onMessage.addListener(msg=>{
+api.runtime.onMessage.addListener((msg,sender)=>{
+ if(msg.type==="settingsReady"&&sender.tab&&sender.url?.split("#")[0]===api.runtime.getURL("options.html"))settingsTab=sender.tab.id;
+ if(msg.type==="openOptions")return panel("options",msg.wizard?"wizard":"");
  if(msg.type==="templates")return panel("templates");
  if(msg.type==="initialQuery"){const value=initialQuery; initialQuery="";return Promise.resolve(value);}
 });
@@ -45,12 +74,17 @@ api.classicBird.onAction.addListener(async raw=>{
     for(const port of layoutViews){
      try{port.postMessage({mode:a.mode});}catch{layoutViews.delete(port);}
     }
-    await api.storage.local.set({layoutChoice:a.remember?{mode:a.mode,lastSide:a.lastSide}:null});
+    const values={layoutChoice:a.remember?{mode:a.mode,lastSide:a.lastSide}:null};
+    if(a.explicit){
+     const current=await prefs();
+     if(current.nativeLayout)values.options={...current,nativeLayout:false,headerChoiceVersion:3,templateButtonVersion:1};
+    }
+    await api.storage.local.set(values);
     break;
    }
    case "templates":case "contacts":await panel(a.kind);break;
    case "usedTemplate":await api.storage.local.set({["used:"+a.id]:Date.now()});break;
-   case "settings":await panel("options");break;
+   case "settings":await panel("options",a.section);break;
    case "search":initialQuery=a.scope?a:(a.query||"");await panel("search",initialQuery);break;
    case "reply":{
     let tabId=-1;
@@ -61,7 +95,7 @@ api.classicBird.onAction.addListener(async raw=>{
     break;
    }
   }
- }catch(e){console.error("ClassicBird",e);}
+ }catch(e){console.error("ShiftBird",e);}
 });
 async function setup(first=false){
  const o=await prefs();
@@ -73,7 +107,23 @@ async function setup(first=false){
  o.lang=resolveLang(o);
  o.strings=cbLanguages[o.lang]||{};
  o.names=Object.fromEntries(Object.entries(actions).map(([k,v])=>[k,translate(o.lang,...v)]));
+ o.actionPlan=messageActions(o);
  await api.classicBird.configure(JSON.stringify(o));
 }
 api.storage.onChanged.addListener(ch=>{if(ch.options||ch.library)setup().catch(console.error);});
-setup(true).catch(console.error);
+// Do not infer first installation from missing preferences on update.
+api.runtime.onInstalled.addListener(async details=>{
+ const data=await api.storage.local.get(["welcomeSeen","options","layoutChoice"]);
+ if(details.reason==="update"&&!data.welcomeSeen&&!data.options){
+  await started;
+  const options={...defaults,headerChoiceVersion:3,templateButtonVersion:1};
+  await api.classicBird.layout(data.layoutChoice?.mode||"bottom");
+  await api.storage.local.set({welcomeSeen:true,options});
+  return;
+ }
+ if(details.reason!=="install"||data.welcomeSeen||data.options||data.layoutChoice)return;
+ await api.storage.local.set({welcomeSeen:true});
+ await started;
+ await panel("options","welcome");
+});
+const started=setup(true).catch(console.error);

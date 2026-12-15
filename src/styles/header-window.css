@@ -1,0 +1,24 @@
+#messageHeader[cb-actions=reader][cb-modern][cb-reader]{
+ grid-template-rows:auto auto auto!important;
+ & :is(#headerSubjectSecurityContainer,#expandedfromRow){grid-column:1/-1!important}
+ & #header-view-toolbox{grid-area:-5/1/-4/-1!important;justify-self:stretch!important;max-width:none!important;width:auto!important;margin:0 0 4px!important;border:0!important;padding:0 0 3px!important}
+ &.message-header-show-recipient-avatar:not([cb-noavatar]):has(#expandedfromBox .recipient-avatar) #header-view-toolbox{margin-inline-start:-47px!important}
+ & #expandedfromBox .header-recipient:first-child .recipient-avatar{top:50px!important}
+ & #header-view-toolbar{justify-content:start!important;min-height:28px}
+ & #header-view-toolbar [data-action=prev],& #header-view-toolbar [data-action=next]{order:-3}
+ & #header-view-toolbar .cbCount{order:-2}
+ & #header-view-toolbar .cbCount:empty{display:none}
+ & #header-view-toolbar #hdrArchiveButton{order:1}
+ & #header-view-toolbar [data-action=fileTo]{order:2}
+ & #header-view-toolbar #hdrTrashButton{order:3}
+ & #header-view-toolbar #hdrJunkButton{order:4}
+ & #header-view-toolbar [data-action=note]{order:5}
+ & #header-view-toolbar [data-action=print]{order:6}
+ & #header-view-toolbar .cbReaderPrefs{order:18;margin-inline-start:auto}
+ @media(max-width:560px){&.message-header-show-recipient-avatar:not([cb-noavatar]):has(#expandedfromBox .recipient-avatar) #header-view-toolbox{margin-inline-start:0!important}}
+ & .cbTimeline{grid-row:4!important}
+ &[cb-show-addresses] .cbTimeline{grid-row:7!important}
+ @media(min-width:1120px){
+  &[cb-reader=inline] .cbTimeline{grid-row:3!important}
+ }
+}

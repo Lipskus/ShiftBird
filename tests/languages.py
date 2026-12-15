@@ -19,21 +19,54 @@ with sync_playwright() as pw:
           storage:{local:{get:async()=>structuredClone(data),set:async v=>Object.assign(data,v)},onChanged:{addListener(){}}},
           accounts:{list:async()=>[]}, addressBooks:{list:async()=>[{id:'test',name:'Kontakty',contacts:[],mailingLists:[]}]},
           runtime:{connect:()=>({onMessage:{addListener(){}}}),onMessage:{addListener(){}},sendMessage:async()=>''},
-          classicBird:{layout:async()=>'bottom'}
+          classicBird:{layout:async k=>k==='saveColumns'?'ok':k==='columns'?JSON.stringify({name:'Inbox',uri:'demo',cols:['subjectCol','senderCol','dateCol','classicbirdnote'].map((id,i)=>({id,label:['Subject','From','Date','Note'][i],resize:true,visible:true}))}):'bottom'}
         };""")
         for view in ['options','search','templates','contacts']:
             page.goto((root/(view+'.html')).as_uri())
             page.wait_for_function("document.documentElement.lang===code && typeof cbLanguages!=='undefined'")
             if view=='options':
                 assert page.locator('#lang option').count()==13
+                assert not page.is_checked('#tabSwitcher')
+                page.click('#nav2')
+                page.keyboard.press('Tab')
+                assert page.evaluate('document.activeElement.id')=='nav6'
+                page.keyboard.press('Enter')
+                page.locator('.colRow button').nth(1).click()
+                assert page.evaluate('document.activeElement.closest(".colRow")===document.querySelectorAll(".colRow")[1]')
+                page.click('#nav0')
+                page.check('#tabSwitcher')
+                page.click('#nav8')
+                assert page.is_checked('#smartThreads')
+                page.uncheck('#smartThreads')
+                page.click('#nav3')
+                assert page.locator('#timeline input:checked').count()==4
+                assert page.input_value('#headerButtons')=='auto'
+                assert page.input_value('#datePlace')=='inline'
+                page.select_option('#datePlace','below')
+                page.select_option('#headerButtons','icons')
+                page.uncheck('#timeSeconds')
+                page.check('#timeZone')
+                page.click('#save')
+                page.wait_for_function("data.options.smartThreads===false && data.options.tabSwitcher===true && data.options.datePlace==='below' && data.options.headerButtons==='icons' && data.options.timeSeconds===false && data.options.timeZone===true")
+                page.click('#nav0')
                 page.select_option('#lang','uk')
                 assert page.evaluate('document.documentElement.lang')=='uk'
                 page.select_option('#lang','auto')
                 assert page.evaluate('document.documentElement.lang')==code
                 assert page.evaluate("resolveLang({lang:'xx'})")== 'en'
+            if view=='search':
+                page.click('#add')
+                page.locator('.rule button').first.click()
+                assert page.evaluate('document.activeElement===document.querySelector(".rule input")')
+                assert page.get_attribute('#prev','aria-label')
             if view=='templates':
+                assert page.locator('#tools button[aria-label]').count()==12
+                assert page.evaluate("""[...document.querySelectorAll('#tools button, .meta select, #source, #rich')].every(b=>b.ariaLabel && b.ariaLabel!=='undefined')""")
+                assert page.locator('[data-act=pin]').get_attribute('aria-pressed')=='false'
+                if code=='en':assert page.get_attribute('[data-val=bold]','aria-label')=='Bold' 
                 assert page.input_value('#name')=='Nowy kontakt'
             if view=='contacts':
+                assert page.locator('#pager button:disabled').count()==2
                 assert page.evaluate('guess("Imię")')=='FirstName'
                 assert page.evaluate('guess(labels.FirstName)')=='FirstName'
                 for field in ('FirstName','LastName','Company','JobTitle','Department','WorkCity','WorkZipCode'):

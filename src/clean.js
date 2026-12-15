@@ -1,7 +1,6 @@
 "use strict";
-function cleanHTML(source){
- const src=document.createElement("template"),out=document.createElement("div");
- src.innerHTML=String(source);
+function cleanTemplate(source){
+ const src=inertMarkup(source),out=document.createElement("div");
  const tags=new Set("p br hr div span b strong em i u s strike ol ul li h1 h2 h3 h4 h5 h6 blockquote pre code a table thead tbody tr th td img font sub sup".split(" "));
  function add(x,parent,depth){
   if(depth>60)return;
@@ -27,13 +26,14 @@ function cleanHTML(source){
   }
   for(const child of x.childNodes)add(child,dest,depth+1);
  }
- for(const x of src.content.childNodes)add(x,out,0);
- return out.innerHTML;
+ for(const x of src.childNodes)add(x,out,0);
+ return out;
 }
+function cleanHTML(source){return cleanTemplate(source).innerHTML;}
 function asText(html){
- const t=document.createElement("template");t.innerHTML=html;
- for(const x of t.content.querySelectorAll("br,p,li,div,tr,h1,h2,h3,blockquote"))x.after("\n");
- return t.content.textContent.replace(/\n{3,}/g,"\n\n").trim()
+ const t=cleanTemplate(html);
+ for(const x of t.querySelectorAll("br,p,li,div,tr,h1,h2,h3,blockquote"))x.after("\n");
+ return t.textContent.replace(/\n{3,}/g,"\n\n").trim()
 }
 function normalizeTemplate(s){
  const html=s.format==="html"?cleanHTML(s.html||""):"";

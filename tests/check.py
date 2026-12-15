@@ -16,7 +16,7 @@ with sync_playwright() as pw:
  messages:{query:async q=>{calls.push(q);window.q=q;return "A"},
  continueList:async key=>({id:key==="A"?"B":null,messages:Array.from({length:65},(_,i)=>i+(key==="A"?1:66)).filter(i=>(!q.author||i%2===0)&&(!q.subject||i<=10)).map(i=>({id:i,author:"T",subject:"Test "+i,date:new Date(2026,1,i),folder:{name:"Demo",path:"/Demo",id:"in"}}))}),
  listInlineTextParts:async()=>[{contentType:"text/plain",content:"<img src=x onerror=alert()>"}]},
- classicBird:{layout:async v=>{if(v!=="current")window.layout=v;return window.layout||"bottom";},open:async (ids,index)=>{window.opened=ids[index]},show:async id=>{window.shown=id}}
+ classicBird:{layout:async v=>{if(v==="view")return "table";if(v==="density")return "compact";if(v!=="current")window.layout=v;return window.layout||"bottom";},open:async (ids,index)=>{window.opened=ids[index]},show:async id=>{window.shown=id}}
  };""")
  def click(i): page.locator('#'+i).click()
  def count(n): page.wait_for_function('document.getElementById("count").textContent==="Wyniki ('+str(n)+')"')
@@ -59,7 +59,27 @@ with sync_playwright() as pw:
  assert 'zakończone' in page.inner_text('#status')
  print('OK: partial results, duplicate IDs, cancellation, delayed page after new search.')
  page.goto((root/'src/options.html').as_uri())
- page.wait_for_selector('input[value="bottom"]:checked')
+ page.wait_for_selector('#nav1')
+ # Toolbar and reading preview must agree for standard and custom selections.
+ page.click('#nav4')
+ def keys(selector):
+  return page.locator(selector+' [data-preview-action]').evaluate_all('(nodes)=>nodes.map(n=>n.dataset.previewAction)')
+ for mode in ('smart','classic','extended'):
+  page.select_option('#actionLayout',mode)
+  top,head=keys('.pvbar'),keys('.tools2')
+  assert ('reply' in top)==(mode!='smart')
+  assert ('reply' in head)==(mode!='classic')
+  assert ('print' in head)==(mode=='classic')
+  assert ('archive' in head)==(mode=='extended')
+  assert {'note','dots','advanced'}<=set(head)
+  page.uncheck('[data-id=archive] input')
+  assert 'archive' not in keys('.pvbar') and 'archive' in keys('.tools2')
+  page.check('[data-id=archive] input')
+ page.select_option('#actionLayout','smart')
+ page.uncheck('#showTools')
+ assert not keys('.pvbar') and {'reply','spam','archive','delete'}<=set(keys('.tools2'))
+ page.check('#showTools')
+ page.click('#nav0')
  page.evaluate("window.browser.windows={openDefaultBrowser:async url=>window.coffeeURL=url}")
  assert page.evaluate('!window.coffeeURL')
  assert page.inner_text('#coffee')=='Postaw mi kawę'
@@ -72,7 +92,9 @@ with sync_playwright() as pw:
  assert 'https://buycoffee.to/lipskus' in page.inner_text('#coffeeFallback')
  page.select_option('#lang','pl')
  print('OK: BuyCoffee PL/EN, URL, fallback.')
- page.click('input[value="right"]')
+ click('nav1');page.click('input[value="right"]')
+ assert page.evaluate('window.layout') is None
+ click('save')
  assert page.evaluate('window.layout')=='right'
  page.evaluate('layoutChanged({mode:"bottom"})')
  assert page.locator('input[value="bottom"]').is_checked()
@@ -80,14 +102,31 @@ with sync_playwright() as pw:
  assert page.locator('#doubleClick').is_disabled()
  page.click('input[value="bottom"]')
  assert not page.locator('#doubleClick').is_disabled()
- assert not page.is_checked('#compactHeader') and not page.is_checked('#hideSpaces')
- click('compactHeader'); click('hideSpaces')
+ click('nav3');assert not page.is_checked('#compactHeader')
+ click('nav0');assert not page.is_checked('#hideSpaces')
+ click('nav3');click('compactHeader');click('nav0');click('hideSpaces');click('nav1')
  click('rememberSizes');click('rememberLayout');click('doubleClick')
- page.select_option('#theme','dark');page.evaluate("data.options={snippets:[{title:'Test',body:'Hi',pinned:true}]}")
+ click('nav0');page.click('input[value=dark]');page.evaluate("data.options={snippets:[{title:'Test',body:'Hi',pinned:true}]}")
  click('save');assert page.evaluate('data.options.snippets[0].body')=='Hi';assert page.evaluate('data.options.snippets[0].pinned')
  assert page.evaluate('data.options.theme')=='dark'
  assert page.evaluate('data.options.compactHeader && data.options.hideSpaces')
  assert page.evaluate('!data.options.rememberSizes && !data.options.rememberLayout && !data.options.doubleClick')
  assert not errors,errors
- br.close()
+ click('nav2');page.click('[data-list=false]');assert page.locator('[data-list=false]').get_attribute('aria-pressed')=='true';click('cancel')
+ assert page.locator('[data-list=true]').get_attribute('aria-pressed')=='true'
+ page.fill('#lookup','sekundy');assert page.is_visible('#timeSeconds')
+ page.fill('#lookup','');click('nav4')
+ assert page.input_value('#actionLayout')=='smart'
+ page.select_option('#actionLayout','classic');click('save');assert page.evaluate('data.options.actionLayout')=='classic'
+ click('nav4');page.select_option('#actionLayout','smart')
+ page.locator('#buttons button').first.press('ArrowDown')
+ click('save');assert page.evaluate('data.options.buttons[0]')=='new'
+ before=page.evaluate('JSON.stringify(data)')
+ click('wizard');page.click('input[value=cards]');click('save')
+ assert page.is_checked('input[value=right]')
+ click('save');click('cancel');click('reset')
+ assert page.evaluate('JSON.stringify(data)')==before
+ assert not errors,errors
  print('OK: pagination, folders, preview, navigation, AND/OR, flags, saved criteria, validation, preferences, snippets.')
+
+ br.close()

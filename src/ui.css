@@ -8,7 +8,7 @@ button{cursor:pointer;background:linear-gradient(transparent,var(--panel)),var(-
 :focus-visible{outline:2px solid var(--focus);outline-offset:-2px}label,.line{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
 input[type=checkbox],input[type=radio]{width:15px;height:15px;margin:0 2px}
 .grow{flex:1}.panel{background:var(--panel)}.muted,small{color:var(--soft)}[hidden]{display:none!important}
-#finder{height:100vh;min-height:510px;display:grid;grid-template-columns:clamp(200px,23vw,355px) 1fr;grid-template-rows:minmax(0,1fr) 31px;min-width:710px}
+#finder{height:100vh;min-height:510px;display:grid;grid-template-columns:clamp(200px,23vw,355px) 1fr;grid-template-rows:minmax(0,1fr) 31px;min-width:0}
 aside{display:flex;flex-direction:column;gap:10px;padding:14px 10px;border-right:1px solid var(--line)}
 #tree{overflow:auto;flex:1}#tree label{padding:4px 1px;flex-wrap:nowrap;white-space:nowrap;cursor:pointer}
 #tree label:hover{background:var(--hi)}#tree label.account{font-weight:650;margin-top:8px}#tree span{overflow:hidden;text-overflow:ellipsis}

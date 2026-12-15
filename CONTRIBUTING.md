@@ -1,10 +1,10 @@
-# Working on ClassicBird
+# Working on ShiftBird
 
 Reports and pull requests are welcome in English or Polish. Use a disposable Thunderbird profile and sample messages with addresses such as `alex@example.test`. Keep profiles, real correspondence and contact exports out of commits and public issues.
 
 ## Build the extension
 
-Use Python 3.10+ and Node.js 20+ on your PATH. Run from the repository root.
+Use Python 3.11+ and Node.js 20+ on your PATH. Run from the repository root.
 
 ```sh
 python3 build.py

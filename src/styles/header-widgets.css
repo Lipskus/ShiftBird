@@ -1,0 +1,138 @@
+/* Retain native address widgets, crypto, reply-to, tags, extension alerts and actions. */
+#messageHeader[cb-compact]{
+ min-width:0;
+}
+#messageHeader[cb-compact] #headerSenderToolbarContainer{grid-column:1;grid-row:1;gap:4px;align-items:center;min-width:0}
+#messageHeader[cb-compact] :is(#expandedtoRow>.header-row-grow,#expandedccRow,#expandedbccRow){display:none!important}
+#messageHeader #expandedfromBox [cb-address-only] .recipient-multi-line-name,
+#messageHeader #expandedfromBox [cb-full-address] .recipient-multi-line-address{display:none!important}
+#messageHeader #expandedfromBox [cb-address-only] .recipient-multi-line-address{font-size:inherit!important;font-weight:600;opacity:1!important}
+#messageHeader[cb-compact].message-header-show-sender-full-address #expandedfromBox .recipient-multi-line{display:inline-flex!important;flex-direction:row!important;flex-wrap:wrap;column-gap:7px;align-items:baseline}
+#messageHeader[cb-compact] .recipient-multi-line-name{font-weight:600}
+#messageHeader[cb-compact] .recipient-multi-line-address{font-size:12px;opacity:.88}
+#messageHeader[cb-compact] :is(#expandedfromRow,#expandedfromBox,.header-recipient,#headerSubjectSecurityContainer,#expandedsubjectRow){min-width:0}
+#messageHeader[cb-compact] #expandedsubjectBox{font-weight:600}
+#messageHeader[cb-compact] .message-header-datetime{font-size:12px}
+@media(max-width:720px){
+ #messageHeader[cb-compact] #headerSenderToolbarContainer{grid-column:1/-1;flex-wrap:wrap}
+}
+#messageHeader[cb-compact] #expandedfromBox .header-recipient{display:inline-flex!important;align-items:center;gap:4px;overflow-wrap:anywhere}
+#messageHeader[cb-compact] #expandedfromBox .recipient-multi-line{min-width:0}
+/* Native recipient controls and context menus. */
+#messageHeader:not([cb-compact]){
+ --recipient-avatar-size:34px;--recipient-avatar-margin-block-start:0px;
+}
+#messageHeader:not([cb-compact]) #headerSenderToolbarContainer{align-items:flex-start;column-gap:10px;row-gap:5px}
+#messageHeader[cb-modern] #expandedfromBox .recipient-avatar{
+ box-sizing:border-box;flex:none;inline-size:var(--cb-face);block-size:var(--cb-face);
+ margin:0;margin-inline-end:8px;align-self:center;line-height:1;font-size:var(--cb-initial);
+ font-weight:600;letter-spacing:0;border-radius:50%;
+}
+#messageHeader[cb-modern] #expandedfromBox .recipient-avatar:not(.has-avatar){
+ color:light-dark(#115b99,#a8d7ff);background:light-dark(#e0efff,#243f5b);
+ box-shadow:inset 0 0 0 1px light-dark(#bbd9f4,#396083);
+}
+#messageHeader[cb-modern] #expandedfromBox .recipient-avatar.has-avatar img{
+ inline-size:100%;block-size:100%;object-fit:cover;border-radius:50%;
+}
+#messageHeader:not([cb-compact]) #expandedfromBox .recipient-multi-line-name,
+#messageHeader:not([cb-compact]) #expandedfromBox [cb-address-only] .recipient-multi-line-address{font-size:14px!important;font-weight:650;color:var(--cb-ink)}
+#messageHeader:not([cb-compact]) #expandedfromBox :not([cb-address-only])>.recipient-multi-line>.recipient-multi-line-address{font-size:12px;color:color-mix(in srgb,var(--cb-ink) 82%,var(--cb-panel))}
+#messageHeader:not([cb-compact]) #expandedsubjectBox{font-weight:650!important}
+#messageHeader:not([cb-compact]) #headerSubjectSecurityContainer{margin-block-start:2px}
+#messageHeader:not([cb-compact]) :is(#dateLabel,#dateLabelSubject){font-size:12px;font-variant-numeric:tabular-nums;color:color-mix(in srgb,var(--cb-ink) 83%,var(--cb-panel))}
+#messageHeader:not([cb-compact]) #expandedtoLabel{font-weight:600}
+#header-view-toolbar{align-items:center;gap:4px}
+#messageHeader #header-view-toolbar .message-header-view-button .toolbarbutton-text{display:inline-flex!important;font-size:12px!important}
+#messageHeader #header-view-toolbar .message-header-view-button:not([is=toolbarbutton-menu-button]),
+#messageHeader #header-view-toolbar .message-header-view-button:is([is=toolbarbutton-menu-button])>:is(.toolbarbutton-menubutton-button,.toolbarbutton-menubutton-dropmarker),
+#messageHeader .cbHeaderAction{
+ border:1px solid var(--cb-line)!important;background-color:color-mix(in srgb,var(--cb-bg) 42%,var(--cb-panel))!important;
+ min-height:27px!important;padding-inline:6px!important;box-sizing:border-box;font:menu;font-size:12px;border-radius:4px;
+ color:var(--cb-ink)!important;
+}
+#messageHeader #header-view-toolbar .message-header-view-button:hover,#messageHeader #header-view-toolbar .message-header-view-button:hover>:is(.toolbarbutton-menubutton-button,.toolbarbutton-menubutton-dropmarker),#messageHeader .cbHeaderAction:hover{background-color:var(--cb-hi)!important;border-color:var(--cb-blue)!important}
+#messageHeader .cbHeaderAction{padding-block:2px}
+#messageHeader .cbHeaderAction svg{width:16px;height:16px}
+#messageHeader .cbReview{background:#0867be!important;border-color:#0867be!important;color:white!important}
+#messageHeader .cbReview:hover{background:#055296!important}
+#messageHeader .cbReview path{stroke:white;fill:none}
+#header-view-toolbar .hdrReplyButton .toolbarbutton-icon,#header-view-toolbar .hdrReplyToSenderButton .toolbarbutton-icon{color:var(--cb-blue)}
+#header-view-toolbar #hdrForwardButton .toolbarbutton-icon{color:#9275df}
+#header-view-toolbar #hdrArchiveButton .toolbarbutton-icon{color:#c28a24}
+#header-view-toolbar #hdrTrashButton .toolbarbutton-icon{color:#dd615b}
+/* Message timeline and responsive reading header. */
+#messageHeader[cb-modern] {
+ & .cbTimeline[hidden] {display:none!important}
+ & .cbTimeline {display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-wrap:wrap;font-size:12px;font-variant-numeric:tabular-nums;color:color-mix(in srgb,var(--cb-ink) 76%,var(--cb-panel));min-width:0}
+ & .cbMoment {display:inline-flex;align-items:center;gap:8px}
+ & .cbPoint {width:8px;height:8px;border-radius:50%;background:var(--cb-blue);box-shadow:0 0 0 3px color-mix(in srgb,var(--cb-blue) 18%,transparent)}
+ & .cbReceived .cbPoint {background:light-dark(#00886a,#58dec1);box-shadow:0 0 0 3px #30b79630}
+ & .cbMoment time {font-size:14px;color:var(--cb-ink);font-weight:600}
+ & .cbDay {border-inline-end:1px solid var(--cb-line);padding-inline-end:13px;margin-inline-end:2px}
+ & .cbTimeGap {display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+ & .cbTimeGap::before,& .cbTimeGap::after {content:"";width:20px;height:1px;background:color-mix(in srgb,var(--cb-ink) 35%,transparent)}
+ & .cbMeta .cbBtn {padding:2px;min-height:22px;color:inherit!important}
+ & .cbMeta svg {width:16px;height:16px}
+ &[cb-timed] :is(#dateLabel,#dateLabelSubject){display:none!important}
+}
+#messageHeader[cb-modern]:not([cb-compact]){
+ position:relative;
+ & #expandedtoRow {grid-area:3/1;min-width:0;font-size:13px!important}
+ & :is(#expandedtoRow,#expandedccRow,#expandedbccRow,#expandedreply-toRow) :is(.header-recipient,.recipient-single-line,.message-header-label) {font-size:13px!important}
+ & #expandedfromBox .recipient-multi-line {display:inline-flex!important;flex-direction:row!important;align-items:baseline;gap:9px;flex-wrap:wrap}
+ & #expandedfromBox .recipient-multi-line-address {font-size:12px}
+ & #expandedfromBox .header-recipient {align-items:center}
+ @media(min-width:1051px){
+  --cb-face:44px;--cb-initial:17px;
+ }
+
+}
+
+#messageHeader[cb-modern]{
+ & .cbMeta {display:flex;align-items:center;justify-content:flex-end;column-gap:8px;row-gap:3px;flex-wrap:wrap;min-width:0}
+ --cb-face:32px;--cb-initial:14px;
+ & .cbMeta #darkReaderToggle {margin:0;padding-inline-start:9px;border-inline-start:1px solid var(--cb-line)}
+ & #darkReaderToggle .toggle-label {display:flex;align-items:center;margin:0;padding:0}
+ & #darkReaderToggle #disableDarkReader {
+  appearance:none!important;box-sizing:border-box;position:relative;display:grid;place-items:center;
+  --cb-mode:light-dark(#175a95,#94ceff);
+  inline-size:29px!important;block-size:25px!important;min-inline-size:0!important;
+  margin:0!important;padding:0!important;cursor:pointer;border-radius:5px!important;
+  color:var(--cb-mode)!important;background:color-mix(in srgb,var(--cb-mode) 9%,var(--cb-panel))!important;
+  border:1px solid color-mix(in srgb,var(--cb-mode) 32%,var(--cb-panel))!important;
+  box-shadow:none!important;
+  &:checked {--cb-mode:light-dark(#8d5500,#ffd171)}
+  &:hover {border-color:var(--cb-mode)!important;background:color-mix(in srgb,var(--cb-mode) 18%,var(--cb-panel))!important}
+  &:focus-visible {outline:2px solid var(--cb-blue)!important;outline-offset:2px}
+  &::before {content:none!important}
+  &::after {
+   content:var(--icon-moon-xs)!important;position:static!important;translate:none!important;transform:none!important;
+   display:flex;align-items:center;justify-content:center;scale:1.25;
+   fill:color-mix(in srgb,currentColor 18%,transparent)!important;stroke:currentColor!important;
+  }
+  &:checked::after {content:var(--icon-sun-xs)!important}
+ }
+ & .cbMeta .cbAddressFold {width:auto!important;height:auto!important;justify-content:start!important}
+ & #header-view-toolbar {gap:4px;flex-wrap:wrap;align-items:center}
+ &[cb-buttons="short"] #header-view-toolbar :is(#otherActionsButton,#hdrJunkButton,#hdrArchiveButton,#hdrTrashButton) .toolbarbutton-text,
+ &[cb-buttons="short"] #header-view-toolbar .cbHeaderAction[data-action="new"] span,
+ &[cb-buttons="icons"] #header-view-toolbar .message-header-view-button .toolbarbutton-text,
+ &[cb-buttons="icons"] #header-view-toolbar .cbHeaderAction span {display:none!important}
+ & #header-view-toolbar #starMessageButton {order:11}
+ & #header-view-toolbar :is(#hdrReplyButton,#hdrReplyToSenderButton) {background:#146abe!important;color:white!important;border-color:#3391e4!important}
+ & #header-view-toolbar :is(#hdrReplyButton,#hdrReplyToSenderButton) .toolbarbutton-icon {color:white!important}
+ & #header-view-toolbar :is(#hdrReplyButton,#hdrReplyToSenderButton):hover {background:#0b559e!important}
+ & #header-view-toolbar #starMessageButton {margin-inline:4px}
+ & #header-view-toolbar #otherActionsButton {order:10}
+ & #header-view-toolbar .cbHeaderAction[data-action="new"] {order:5}
+ & #header-view-toolbar #hdrArchiveButton {margin-inline-start:5px}
+ &[cb-compact]{
+  --cb-face:28px;--cb-initial:13px;position:relative;
+  & #expandedfromBox .header-recipient {gap:0}
+  @media(min-width:1051px){
+   --cb-face:34px;--cb-initial:14px;
+  }
+  & .cbMoment time {font-size:12px}
+ }
+}

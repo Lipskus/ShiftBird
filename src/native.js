@@ -3,7 +3,7 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
  getAPI(context){
   const ext=context.extension, owner=this;
   const {MailUtils}=ChromeUtils.importESModule("resource:///modules/MailUtils.sys.mjs");
-  const CSS=/*CSS*/"";
+  const CSS=/*CSS*/"".replaceAll("__CB_SPAM_URL__",ext.baseURI.resolve("spam.svg"));
   // Every extension page obtains its own API context. Share reader navigation
   // with the background context that owns all overlays and their cleanup.
   const docs=new Map(), reading=this.reading??=new Map(), drafts=new Map();
@@ -38,6 +38,7 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
    requests.delete(request);
    const {uri,text,win}=rec;
    if(success&&drafts.get(uri)===text)drafts.delete(uri);
+   rec.complete?.(success);
    for(const [doc,st] of docs){
     if(st.kind!=="message"||st.uri!==uri)continue;
     const input=doc.querySelector(".cbDraft");
@@ -53,12 +54,16 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
    if(!p.prefHasUserValue(name) && value!=null)
     p.setStringPref(name,JSON.stringify({old:p.prefHasUserValue(k)?p.getIntPref(k):null,set:value}));
    if(value!=null){
-    const saved=JSON.parse(p.getStringPref(name));
+    let saved;
+    try{saved=JSON.parse(p.getStringPref(name));}catch{return;}
+    if(!saved||!Number.isInteger(saved.set))return;
     if(saved.set!==value)p.setStringPref(name,JSON.stringify({...saved,set:value}));
     if(p.getIntPref(k,-1)!==value)p.setIntPref(k,value);
    }
    else if(p.prefHasUserValue(name)){
-    const state=JSON.parse(p.getStringPref(name));
+    let state;
+    try{state=JSON.parse(p.getStringPref(name));}catch{return;}
+    if(!state||!Number.isInteger(state.set)||!(state.old===null||Number.isInteger(state.old)))return;
     if(p.getIntPref(k,-1)===state.set){
      if(state.old==null)p.clearUserPref(k);else p.setIntPref(k,state.old);
     }
@@ -67,9 +72,10 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
   }
   function applyPrefs(){
    pref("mail.openMessageBehavior",o?0:null);
-   pref("mail.threadpane.listview",o?.classic?1:null);
+   pref("mail.threadpane.listview",!o||o.nativeList?null:o.classic?1:0);
+   pref("mail.threadpane.cardsview.rowcount",o&&!o.nativeList&&!o.classic?(o.compact?2:3):null);
    if(!o)pref(panePref,null);
-   pref("mail.uidensity",o?.compact?0:null);
+   pref("mail.uidensity",o&&!o.nativeDensity?(o.compact?0:o.density==="loose"?2:1):null);
   }
   function make(d,tag,cls="",text=""){
    const x=d.createElementNS("http://www.w3.org/1999/xhtml",tag);
@@ -79,10 +85,15 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
   }
   const layoutPaths={"window": "M3 4H17V9H3ZM3 9V17H8M9 10H21V20H9ZM9 13H21", "bottom": "M2 4H22V20H2ZM8 4V20M8 11H22", "right": "M2 4H22V20H2ZM7 4V20M13 4V20"};
   const glyphs={
+   filterAll:["currentColor","M3 5h18M3 12h18M3 19h18"],
+   filterUnread:["currentColor","M3 6h12M21 12v7H3V6l9 7 4-3M22 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0"],
+   filterStar:["currentColor","M12 2l3 6.5 7 .9-5.2 5 1.4 7L12 18l-6.2 3.4 1.4-7-5.2-5 7-.9Z"],
+   paperclip:["currentColor","M21 11 12 20a6 6 0 0 1-8-9l9-9a4 4 0 0 1 6 6L9 18a2 2 0 0 1-3-3L16 5"],
    saveDraft:["#3c9fe1","M4 3h13l4 4v14H3V3zM8 3v6h8V3M7 21v-8h10v8"],
    templates:["#e3a32f","M3 4H21V20H3ZM3 9H21M10 9V20"],
    signature:["#399ee8","M4 15 16 3l5 5L9 20l-6 1zM14 5l5 5M14 21h7"],
    sun:["currentColor","M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"],
+   fileTo:["#d79e31","M2 6h7l2-2h10v15H2zM2 9h19"],
    note:["#c48a11","M4 3h16v12l-6 6H4ZM14 21v-6h6M8 8h8M8 12h5"],
    layout:["#398ae8",layoutPaths.bottom],
    get:["#269c65","M3 12v8h18v-8M12 2v13m-5-5 5 5 5-5"],
@@ -92,6 +103,7 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
    forward:["#9063da","M14 5l8 7-8 7v-4q-8-1-12 4Q4 9 14 9Z"],
    archive:["#d79818","M2 4h20v5H2zM4 10v10h16V10m-11 3h6"],
    delete:["#ea5655","M3 6h18M9 5V3h6v2M5 7l1 14h12l1-14m-9 3v7m4-7v7"],
+   threads:["#69bfff","M4 3v14q0 2 2 2h3M4 7h6M10 4h10v6H10zM10 16h10v6H10z"],
    spam:["#ed7335","M12 2 3 6v6q1 6 9 10 8-4 9-10V6ZM12 7v6m0 3v1"],
    contacts:["#139bc2","M2 4h18v16H2zM6 17q4-6 10 0M14 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z"],
    filters:["#7a74de","M2 4h20l-8 9v6l-4 2v-8Z"],
@@ -103,11 +115,11 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
    print:["#478dbb","M6 8V3h12v5M6 17H2V8h20v9h-4M6 13h12v8H6z"],
    prev:["#1a9fc9","M12 21V3m-7 7 7-7 7 7"],next:["#1a9fc9","M12 3v18m-7-7 7 7 7-7"]
   };
-  function button(d,key,label,fn,iconOnly=false){
+  function button(d,key,label,fn,iconOnly=false,icon=key){
    const b=make(d,"button","cbBtn"); b.type="button";b.title=label;b.dataset.action=key;
    b.setAttribute("aria-label",label);
-   if(glyphs[key]){
-    const [color,path]=glyphs[key],svg=d.createElementNS("http://www.w3.org/2000/svg","svg");
+   if(glyphs[icon]){
+    const [color,path]=glyphs[icon],svg=d.createElementNS("http://www.w3.org/2000/svg","svg");
     svg.setAttribute("viewBox","0 0 24 24");
     const shape=d.createElementNS(svg.namespaceURI,"path");
     shape.setAttribute("d",path);shape.setAttribute("stroke",color);
@@ -115,7 +127,7 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
     svg.append(shape);b.append(svg);
    }
    if(!iconOnly)b.append(make(d,"span","",label));
-   b.addEventListener("click",e=>{try{fn(e);}catch(err){console.error("ClassicBird",err);}});
+   b.addEventListener("click",e=>{try{fn(e);}catch(err){console.error("ShiftBird",err);}});
    return b;
   }
   const commands={reply:"cmd_reply",all:"cmd_replyall",forward:"cmd_forward",delete:"cmd_deleteMessage",
@@ -125,7 +137,7 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
   const loading=owner.loading??=new Map();
   function openOne(h,view){
    const uri=h.folder.getUriForMsg(h);
-   const pending=loading.get(uri);
+   const pending=loading.get(uri)?.win;
    if(pending&&!pending.closed){pending.focus();return pending;}
    for(const win of Services.wm.getEnumerator("mail:messageWindow")){
     if(win.closed)continue;
@@ -136,22 +148,35 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
     }
    }
    const win=MailUtils.openMessageInNewWindow(h,view);
-   loading.set(uri,win);
-   const release=()=>{if(loading.get(uri)===win)loading.delete(uri);};
+   // Load, close, timeout and shutdown share the same teardown.
+   const release=()=>{
+    if(loading.get(uri)?.release!==release)return;
+    loading.delete(uri);
+    win.clearTimeout(timer);
+    win.removeEventListener("unload",release);
+    win.removeEventListener("aboutMessageLoaded",release,true);
+   };
+   const timer=win.setTimeout(release,5000);
+   loading.set(uri,{win,release});
    win.addEventListener("unload",release,{once:true});
    win.addEventListener("aboutMessageLoaded",release,{once:true,capture:true});
-   win.setTimeout(release,5000);
+
    return win;
   }
   const panePref="mail.pane_config.dynamic";
   const layouts=["window","bottom","right"];
   const layoutName=k=>({window:tr("Osobne okna","Separate windows"),bottom:tr("Podgląd na dole","Bottom preview"),right:tr("Podgląd po prawej","Right preview")})[k];
   let mode="bottom",lastSide="bottom",applying=false;
-  const originals=new WeakMap(),sized=new WeakSet();
+  const originals=new WeakMap(),sized=new WeakSet(),lastMail=new WeakMap();
+  function activePane(){
+   const tm=main()?.document.getElementById("tabmail");
+   const pane=tm?.currentAbout3Pane||lastMail.get(tm);
+   return pane&&!pane.closed?pane:null;
+  }
   function syncPane(d,st){
    const pane=d.defaultView.paneLayout;
    const splitter=pane?.messagePaneSplitter;
-   if(!splitter||!o)return;
+   if(!splitter||!o||o.nativeLayout)return;
    if(!originals.has(d))originals.set(d,splitter.isCollapsed);
    if(!sized.has(d)){
     sized.add(d);
@@ -189,7 +214,7 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
     try{splitter.isCollapsed=hide;}finally{st.changing=false;}
    }
   }
-  function applyLayout(k,notify=true,nativeChange=false){
+  function applyLayout(k,notify=true,nativeChange=false,explicit=false){
    if(!o||!layouts.includes(k)||applying)return mode;
    const target=k==="window"?lastSide:k;
    const orientation=target==="right"?2:0;
@@ -199,14 +224,15 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
    }
    applying=true;
    try{
+    if(explicit)o.nativeLayout=false;
     mode=k;lastSide=target;
-    if(!nativeChange)pref(panePref,orientation);
+    if(!nativeChange&&!o.nativeLayout)pref(panePref,orientation);
     for(const [d,st] of docs){
      if(st.kind==="pane")syncPane(d,st);
      if(st.kind==="main")st.layoutUpdate?.();
     }
    }finally{applying=false;}
-   if(notify)emit({kind:"layout",mode,lastSide,remember:o.rememberLayout});
+   if(notify)emit({kind:"layout",mode,lastSide,remember:o.rememberLayout,explicit});
    return mode;
   }
   const layoutObserver={observe(){
@@ -242,7 +268,7 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
      x.setAttribute("autocheck","false");
      x.setAttribute("class","menuitem-iconic cbLayoutChoice");
      x.setAttribute("image",ext.rootURI.resolve("layout-"+k+".svg"));
-     x.addEventListener("command",()=>applyLayout(k));
+     x.addEventListener("command",()=>applyLayout(k,true,false,true));
      p.append(x);items.push(x);
     }
     host.append(p);return p;
@@ -252,7 +278,7 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
    popup.addEventListener("popupshown",()=>trigger.setAttribute("aria-expanded","true"));
    popup.addEventListener("popuphidden",()=>trigger.setAttribute("aria-expanded","false"));
    const menu=st.add(d.createXULElement("menu"));menu.id="cbViewLayout";
-   menu.setAttribute("label",tr("Układ ClassicBird","ClassicBird layout"));
+   menu.setAttribute("label",tr("Układ ShiftBird","ShiftBird layout"));
    createPopup(menu,"cbViewLayoutPopup");
    const view=id(d,"menu_View_Popup");
    view.insertBefore(menu,view.firstElementChild?.nextElementSibling||null);
@@ -446,6 +472,260 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
     if(controller?.isCommandEnabled(commands[k]))controller.doCommand(commands[k]);
    }
   }
+  /*HEADER*/
+  function setupTimeline(w,state,h){
+   const d=w.document;
+   const line=state.add(make(d,"div","cbTimeline"));
+   const fields=button(d,"advanced",tr("Ustawienia nagłówka","Header settings"),()=>emit({kind:"settings",section:"timeline"}));
+   line.setAttribute("role","group");
+   line.setAttribute("aria-label",tr("Oś czasu wiadomości","Message timeline"));
+   const meta=state.add(make(d,"div","cbMeta"));
+   h.append(meta);
+   const controls=state.add(make(d,"div","cbHeaderTools"));
+   meta.append(line);
+   const toggle=id(d,"darkReaderToggle");
+   if(toggle){
+    const parent=toggle.parentNode,next=toggle.nextSibling;
+
+    state.unload.push(()=>parent.insertBefore(toggle,next?.parentNode===parent?next:null));
+   }
+   readingLayout(w,state,h,meta,line,controls,fields,toggle);
+   h.setAttribute("cb-modern","");
+   const locale=o.lang;
+   const date=new Intl.DateTimeFormat(locale,{day:"numeric",month:"long",year:"numeric"});
+   const clock=new Intl.DateTimeFormat(locale,{hour:"2-digit",minute:"2-digit",second:o.timeSeconds?"2-digit":undefined,hourCycle:"h23"});
+   const duration=seconds=>{
+    const format=unit=>new Intl.NumberFormat(locale,{style:"unit",unit,unitDisplay:"short",maximumFractionDigits:0});
+    if(seconds>=86400)return format("day").format(Math.floor(seconds/86400))+" "+format("hour").format(Math.floor(seconds%86400/3600));
+    if(seconds>=3600)return format("hour").format(Math.floor(seconds/3600))+" "+format("minute").format(Math.floor(seconds%3600/60));
+    if(seconds>=60)return format("minute").format(Math.floor(seconds/60))+" "+format("second").format(seconds%60);
+    return format("second").format(seconds);
+   };
+   function clear(){
+    line.replaceChildren();line.hidden=true;h.removeAttribute("cb-timed");
+   }
+   function render(){
+    clear();
+    const msg=w.gMessage, data=w.currentHeaderData;
+    if(!msg||!data)return;
+    const raw=data.date?.headerValue;
+    const sent=raw?Date.parse(raw):NaN;
+    // Use Thunderbird's indexed reception time. Some stores substitute Date
+    // when no trace exists. Suppress that ambiguous duplicate.
+    let received=NaN;
+    try{
+     const s=msg.getUint32Property("dateReceived");
+     if(s>0&&s!==Math.floor(msg.date/1e6)&&s*1000!==sent)received=s*1000;
+    }catch{}
+    const a=o.timeSent&&Number.isFinite(sent),b=o.timeReceived&&Number.isFinite(received);
+    if(!a&&!b){
+     if(Number.isFinite(sent)) {line.append(make(d,"span","cbDay",date.format(sent)));line.hidden=false;h.setAttribute("cb-timed","");}
+     return;
+    }
+    const group=(value,label,cls)=>{
+     const g=make(d,"span","cbMoment "+cls);
+     const t=make(d,"time","",clock.format(value));
+     t.dateTime=new Date(value).toISOString();
+     g.append(make(d,"span","cbPoint"),make(d,"span","",label),t);
+     return g;
+    };
+    line.append(make(d,"span","cbDay",date.format(a?sent:received)));
+    const times=make(d,"span","cbClockGroup");
+    line.append(times);
+    if(a)times.append(group(sent,tr("Wysłano","Sent"),"cbSent"));
+    if(a&&b){
+     const delta=Math.floor((received-sent)/1000);
+     if(o.timeDifference&&delta>=0){
+      const diff=make(d,"span","cbTimeGap",duration(delta));
+      diff.title=tr("Różnica czasu","Time difference");
+      diff.setAttribute("aria-label",diff.title+" "+diff.textContent);
+      times.append(diff);
+     }
+     if(date.format(sent)!==date.format(received))times.append(make(d,"span","cbDay",date.format(received)));
+    }
+    if(b)times.append(group(received,tr("Odebrano","Received"),"cbReceived"));
+    if(o.timeZone)times.append(make(d,"span","cbZone",new Intl.DateTimeFormat(locale,{timeZoneName:"short"}).formatToParts(a?sent:received).find(x=>x.type==="timeZoneName")?.value||""));
+
+    line.hidden=false;
+    h.setAttribute("cb-timed","");
+   }
+   const refresh=()=>{try{render();}catch{clear();}};
+   state.listen(w,"MsgLoaded",refresh);
+   const listener={onStartHeaders:clear,onEndHeaders:refresh,onEndAttachments(){}};
+   w.gMessageListeners?.push(listener);
+   state.unload.push(()=>{
+    const listeners=w.gMessageListeners,idx=listeners?.indexOf(listener);
+    if(idx>=0)listeners.splice(idx,1);
+    h.removeAttribute("cb-modern");h.removeAttribute("cb-timed");
+   });
+   refresh();
+  }
+  function columnSettings(a,data){
+   const pane=a?.threadPane,folder=a?.gFolder;
+   if(!folder||folder.isServer||!pane?.columns?.length||a.gViewWrapper?.isSynthetic)return "unavailable";
+   if(!data)return JSON.stringify({uri:folder.URI,name:folder.name,cols:pane.columns.map(c=>{
+    const th=id(a.document,c.id);
+    const pl={selectCol:"Zaznaczenie",threadCol:"Wątek",flaggedCol:"Gwiazdka",attachmentCol:"Załącznik",subjectCol:"Temat",unreadButtonColHeader:"Przeczytane",senderCol:"Nadawca",recipientCol:"Odbiorca",correspondentCol:"Korespondenci",junkStatusCol:"Spam",dateCol:"Data",receivedCol:"Odebrano",statusCol:"Stan",sizeCol:"Rozmiar",tagsCol:"Etykiety",accountCol:"Konto",priorityCol:"Priorytet",unreadCol:"Nieprzeczytane",totalCol:"Razem",locationCol:"Folder",idCol:"ID",deleteCol:"Usuń",classicbirdnote:"Notatka"};
+    return {id:c.id,visible:!c.hidden,label:(o.lang==="pl"&&pl[c.id])||th?.textContent.trim()||th?.querySelector("button")?.title||th?.title||c.name||c.id,resize:th?.dataset.resizable==="true"||["subjectCol","dateCol","correspondentCol","senderCol","recipientCol","classicbirdnote"].includes(c.id)};
+   })});
+   const {uri,cols}=JSON.parse(data);
+   const ids=new Set(pane.columns.map(c=>c.id));
+   if(uri!==folder.URI||cols.length!==ids.size||!cols.every(c=>ids.delete(c.id))||!cols.some(c=>c.id==="subjectCol"&&c.visible))return "changed";
+   pane.applyPersistedColumnsState(Object.fromEntries(cols.map((c,i)=>[c.id,{visible:!!c.visible,ordinal:i+1}])));
+   pane.persistColumnStates();pane.updateColumns();a.threadTree.reset();return "ok";
+  }
+  function columnWidths(w,state){
+   const d=w.document,style=state.add(make(d,"style"));
+   d.head.append(style);
+   const apply=()=>{
+    style.textContent=o.balanceColumns?"":Object.entries(o.widths?.[w.gFolder?.URI]||{})
+     .filter(([k,v])=>Number.isInteger(v)&&v>=50&&v<=1500)
+     .map(([k,v])=>"#threadTree th#"+w.CSS.escape(k)+"{width:"+v+"px!important}").join("");
+   };
+   // An unindexed local folder may lack a summary when Thunderbird first
+   // restores its columns. Retry once it exists, without persisting defaults.
+   let timer;
+   state.listen(w,"folderURIChanged",()=>{
+    apply();w.clearTimeout(timer);
+    const folder=w.gFolder;
+    if(!folder||folder.isServer||w.gViewWrapper?.isSynthetic)return;
+    const ready=()=>{try{return !!folder.msgDatabase?.dBFolderInfo;}catch{return false;}};
+    if(ready())return;
+    let attempts=0;
+    const retry=()=>{
+     if(w.gFolder!==folder||!w.gViewWrapper||w.gViewWrapper.isSynthetic)return;
+     if(ready()){w.threadPane.restoreColumns();return;}
+     if(++attempts<18)timer=w.setTimeout(retry,250);
+    };
+    timer=w.setTimeout(retry,150);
+   });
+   state.unload.push(()=>w.clearTimeout(timer));apply();
+  }
+  function conversation(w,state,h){
+   if(!o.history)return;
+   const d=w.document,list=state.add(make(d,"div","cbHistory"));
+   h.append(list);
+   const render=()=>{
+    list.replaceChildren();
+    const m=w.gMessage;
+    if(!m?.folder||Services.prefs.getIntPref("mail.threadpane.listview",0)===1)return;
+    const db=m.folder.msgDatabase,thread=db.getThreadContainingMsgHdr(m);
+    const all=new Map();
+    const add=hdr=>{if(hdr?.messageId)all.set(hdr.messageId,hdr);};
+    add(m);
+    for(let i=0;i<Math.min(thread?.numChildren||0,100);i++)add(thread.getChildHdrAt(i));
+    if(o.sentItems){
+     try{
+      const sent=m.folder.server.rootFolder.getFolderWithFlags(Ci.nsMsgFolderFlags.SentMail);
+      if(sent&&sent.URI!==m.folder.URI){
+       const sentDb=sent.msgDatabase;
+       for(const item of [...all.values()]){
+        for(let i=0;i<Math.min(50,item.numReferences);i++){
+         const ref=item.getStringReference(i);
+         if(!all.has(ref))add(sentDb.getMsgHdrForMessageID(ref));
+        }
+       }
+      }
+     }catch{}
+    }
+    if(all.size<2)return;
+    const clock=new Intl.DateTimeFormat(o.lang,{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});
+    for(const hdr of [...all.values()].sort((a,b)=>(a.date-b.date)*(o.latest?-1:1))){
+     const row=make(d,"button","cbHistItem");
+     row.type="button";row.disabled=hdr.messageId===m.messageId;
+     const sender=hdr.mime2DecodedAuthor||hdr.author;
+     row.title=sender;
+     row.append(make(d,"b","",sender.split("<")[0].trim()||sender),make(d,"span","",hdr.getStringProperty("preview")||hdr.mime2DecodedSubject),make(d,"time","",clock.format(hdr.date/1000)));
+     row.onclick=()=>{
+      const a=w.browsingContext.topChromeWindow?.document.getElementById("tabmail")?.currentAbout3Pane;
+      if(a?.gFolder?.URI===hdr.folder.URI){
+       const i=a.gDBView.findIndexOfMsgHdr(hdr,true);
+       if(i>=0&&i<a.gDBView.rowCount){a.threadTree.selectedIndex=i;a.threadTree.scrollToIndex(i);return;}
+      }
+      openOne(hdr);
+     };
+     list.append(row);
+    }
+   };
+   const update=()=>{try{render();}catch{list.replaceChildren();}};
+   state.listen(w,"MsgLoaded",update);
+   state.listen(w,"MsgLoading",()=>list.replaceChildren());
+   update();
+  }
+  // Use Thunderbird's native filing menu and its command controller for the
+  // active selection. Do not retain a destination or message between clicks.
+  function filingButton(d,state,pane){
+   const menu=state.add(d.createXULElement("menupopup",{is:"folder-menupopup"}));
+   for(const [k,v] of Object.entries({mode:"filing",showFileHereLabel:"true",showRecent:"true",showFavorites:"true"}))menu.setAttribute(k,v);
+   (id(d,"mainPopupSet")||d.documentElement).append(menu);
+   const btn=button(d,"fileTo",o.names.fileTo,()=>menu.openPopup(btn,"after_start"),!o.labels);
+   btn.setAttribute("aria-haspopup","menu");
+   state.listen(menu,"command",e=>{
+    const folder=e.target._folder,c=pane()?.commandController;
+    if(folder&&c?.isCommandEnabled("cmd_moveMessage"))c.doCommand("cmd_moveMessage",folder);
+   });
+   return btn;
+  }
+  function routeActions(w,st,a){
+   const bar=id(w.document,"cbBar");
+   if(!bar||!a)return;
+   const count=a.gDBView?.numSelected??0;
+   const smart=o.actionPlan.moveReplies&&!a.paneLayout?.messagePaneSplitter?.isCollapsed;
+   const hideReplies=smart&&(count!==1||!a.messageBrowser.hidden);
+   let changed=false;
+   for(const b of bar.querySelectorAll(":scope>.cbBtn")){
+    const k=b.dataset.action,reply=o.actionPlan.replies.includes(k);
+    if(reply&&b.hidden!==hideReplies){b.hidden=hideReplies;changed=true;}
+    if(reply||["archive","fileTo","delete","spam","print"].includes(k)){
+     const cmd=k==="fileTo"?"cmd_moveMessage":commands[k];
+     const disabled=!count||(reply&&count>1)||!a.commandController?.isCommandEnabled(cmd);
+     if(b.disabled!==disabled)b.disabled=disabled;
+    }
+   }
+   if(changed)st.fitBar?.();
+  }
+  function routeHeader(w,state,h,top){
+   const d=w.document,tools=state.headerActions;
+   if(!tools||!o.headBar||o.actionLayout==="extended")return;
+   const reader=type(top)==="mail:messageWindow";
+   const embedded=w.parent?.location.href==="about:3pane";
+   if(!reader&&(!embedded||!o.showTools))return;
+   const add=(btn)=>{btn.classList.add("cbHeaderAction");tools.append(state.add(btn));return btn;};
+   const set=k=>{h.setAttribute("cb-actions",k);state.unload.push(()=>h.removeAttribute("cb-actions"));};
+   if(reader){
+    // Keep the real message toolbar, including native menus and extension buttons.
+    const outer=id(top.document,"cbBar");
+    if(!outer)return;
+    for(const k of ["prev","next"]){
+     const old=outer.querySelector('[data-action="'+k+'"]');
+     const b=add(button(d,k,old.title,()=>execute(top,k)));
+     const sync=()=>{b.disabled=old.disabled;};
+     const obs=new w.MutationObserver(sync);obs.observe(old,{attributes:true,attributeFilter:["disabled"]});
+     state.unload.push(()=>obs.disconnect());sync();
+    }
+    const count=state.add(make(d,"span","cbCount"));tools.append(count);
+    const original=outer.querySelector(".cbCount");
+    if(original){
+     const sync=()=>{count.textContent=original.textContent;};
+     const obs=new w.MutationObserver(sync);obs.observe(original,{childList:true});
+     state.unload.push(()=>obs.disconnect());sync();
+    }
+    add(filingButton(d,state,()=>w));
+    add(button(d,"print",o.names.print,()=>execute(top,"print")));
+    add(button(d,"settings",tr("Ustawienia","Settings"),()=>emit({kind:"settings"}),true)).classList.add("cbReaderPrefs");
+    set("reader");outer.setAttribute("cb-replaced","");
+    state.unload.push(()=>outer.removeAttribute("cb-replaced"));
+   }else{
+    set(o.actionLayout);
+    const map={archive:"hdrArchiveButton",delete:"hdrTrashButton",spam:"hdrJunkButton",reply:"hdrReplyToSenderButton",forward:"hdrForwardButton",all:"hdrSmartReplyButton"};
+    for(const [k,key] of Object.entries(map)){
+     if(!o.actionPlan.hidden.includes(k))continue;
+     const el=id(d,key);
+     if(el){el.setAttribute("cb-on-main","");state.unload.push(()=>el.removeAttribute("cb-on-main"));}
+    }
+    if(o.actionPlan.header.includes("print"))add(button(d,"print",o.names.print,()=>execute(top,"print")));
+   }
+  }
   function setupHeader(w,state){
    const d=w.document,h=id(d,"messageHeader"),row=id(d,"headerSenderToolbarContainer");
    if(!h||!row||!id(d,"expandedfromRow")||!id(d,"headerSubjectSecurityContainer"))return;
@@ -475,15 +755,29 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
      }
     });
    }
+   const syncSide=()=>h.toggleAttribute("cb-side",w.frameElement?.id==="messageBrowser"&&w.parent.location.href==="about:3pane"&&Services.prefs.getIntPref(panePref,0)===2);
+   syncSide();
+   Services.prefs.addObserver(panePref,syncSide);
+   state.unload.push(()=>{Services.prefs.removeObserver(panePref,syncSide);h.removeAttribute("cb-side");});
    const toolbar=id(d,"header-view-toolbar")||id(d,"header-view-toolbox");
    if(toolbar){
-    const create=state.add(button(d,"new",tr("Nowa wiadomość","New message"),()=>{
-     const host=w.browsingContext.topChromeWindow;
-     const target=typeof host?.MsgNewMessage==="function"?host:main();
-     if(target)execute(target,"new");
-    }));
-    create.classList.add("cbHeaderAction");toolbar.prepend(create);
     state.headerActions=toolbar;
+    const mode=o.headerButtons||"auto";
+    const fitActions=()=>{
+     if(!toolbar.isConnected||!h.clientWidth)return;
+     const sizes=mode==="icons"||Math.max(toolbar.clientWidth,toolbar.parentElement.clientWidth)<=680&&w.innerWidth<1120?["icons","tiny"]:["full","trim","short","pair","icons","tiny"];
+     for(const size of sizes){
+      h.setAttribute("cb-buttons",size);
+      if(toolbar.scrollWidth>toolbar.clientWidth+1)continue;
+      if(!Array.from(toolbar.querySelectorAll(".toolbarbutton-text,.cbBtn>span")).some(el=>el.clientWidth&&el.scrollWidth>el.clientWidth+1))break;
+     }
+    };
+    const resize=new w.ResizeObserver(fitActions);
+    resize.observe(h);
+    resize.observe(toolbar);
+    const changes=new w.MutationObserver(fitActions);
+    changes.observe(toolbar,{childList:true,subtree:true,attributes:true,attributeFilter:["hidden","collapsed","label"]});
+    state.unload.push(()=>{resize.disconnect();changes.disconnect();h.removeAttribute("cb-buttons");});
    }
    const control=state.add(button(d,"headerDetails","",()=>show(!expanded)));
    control.classList.add("cbHeaderDetails");
@@ -493,10 +787,214 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
     expanded=open;
     const label=open?tr("Zwiń nagłówek","Collapse header"):tr("Rozwiń nagłówek","Expand header");
     h.toggleAttribute("cb-compact",!open);
-    control.title=label;control.setAttribute("aria-label",label);control.setAttribute("aria-expanded",String(open));
+    control.replaceChildren(make(d,"span","",label));control.title=label;control.setAttribute("aria-label",label);control.setAttribute("aria-expanded",String(open));
    }
-   row.prepend(control);show(expanded);
+   show(expanded);
+   for(const [key,value] of Object.entries({multi:o.multi,noavatar:!o.headerFace,noto:!o.recipients,noactions:!o.headBar})){
+    h.toggleAttribute("cb-"+key,!!value);state.unload.push(()=>h.removeAttribute("cb-"+key));
+   }
+   setupTimeline(w,state,h);
+   h.querySelector(".cbHeaderTools")?.append(control);
+   conversation(w,state,h);
    state.unload.push(()=>h.removeAttribute("cb-compact"));
+  }
+  function setGrouping(a,k){
+      if(!a?.gDBView||!a.gFolder||a.gFolder.isServer||!a.sortController)return "unavailable";
+      const controller=a.sortController;
+      if(k==="date"){
+       controller.sortThreadPane("dateCol");controller.sortDescending();controller.groupBySort();
+      }else if(k==="thread")controller.sortThreaded();
+      else controller.sortUnthreaded();
+      a.threadPane.restoreSortIndicator();
+      docs.get(a.document)?.syncThreads?.();
+      return "ok";
+  }
+  function threadSwitch(w,state){
+   const d=w.document,anchor=id(d,"threadPaneQuickFilterButton");
+   if(!anchor)return;
+   const threaded=()=>!!w.gViewWrapper?.showThreaded&&!w.gViewWrapper?.showGroupedBySort;
+   const b=state.add(button(d,"threads",tr("Konwersacje","Conversations"),()=>{
+    setGrouping(w,threaded()?"flat":"thread");
+   }));
+   b.classList.add("cbThreadSwitch");
+   anchor.before(b);
+   const fit=()=>{
+    const width=id(d,"threadPaneHeaderBar")?.clientWidth||0;
+    b.classList.toggle("cbTight",width<760);
+    b.classList.toggle("cbNarrow",width<460);
+   };
+   const size=new w.ResizeObserver(fit);
+   size.observe(id(d,"threadPaneHeaderBar")||anchor.parentElement);
+   state.unload.push(()=>size.disconnect());
+   fit();
+   state.syncThreads=()=>{
+    b.disabled=!w.gDBView||!w.gFolder||w.gFolder.isServer||!w.sortController;
+    pressed(b,!b.disabled&&threaded());
+   };
+   state.syncThreads();
+  }
+  function styleCards(w,state){
+   const tree=id(w.document,"threadTree");if(!tree)return;
+   let frame;
+   // Decorate only visible rows. Recycled rows must never retain another message's text.
+   const {MailServices}=ChromeUtils.importESModule("resource:///modules/MailServices.sys.mjs");
+   const {MsgHdrToMimeMessage}=ChromeUtils.importESModule("resource:///modules/gloda/MimeMessage.sys.mjs");
+   const mine=new Set(Array.from(MailServices.accounts.allIdentities,i=>i.email?.toLowerCase()).filter(Boolean));
+   const excerpts=new Map(),pending=new Set();
+   let disposed=false;
+   const clean=s=>s.split(/^(?:>|On .+ wrote:|W dniu .+ pisze:|-- ?$|Pozdrawiam(?: serdecznie)?[,! ]*$|Z poważaniem[,! ]*$)/im,1)[0].replace(/\s+/gu," ").trim().slice(0,200);
+   function excerpt(hdr){
+    const value=hdr.getStringProperty("preview");
+    if(value)return clean(value);
+    const key=hdr.folder.getUriForMsg(hdr)+"#"+hdr.messageId;
+    if(excerpts.has(key))return excerpts.get(key);
+    if(pending.has(key)||pending.size>=3||hdr.messageSize>2097152)return "";
+    pending.add(key);
+    const finish=(_,mime)=>{
+     if(!pending.delete(key)||disposed)return;
+     let value="";
+     try{value=clean(mime?.coerceBodyToPlaintext(hdr.folder)||"");}catch{}
+     if(excerpts.size>=300)excerpts.delete(excerpts.keys().next().value);
+     excerpts.set(key,value);queue();
+    };
+    try{MsgHdrToMimeMessage(hdr,null,finish,false,{partsOnDemand:true,examineEncryptedParts:false});}
+    catch{finish();}
+    return "";
+   }
+   function clearThread(row){
+    for(const k of ["cb-branch","cb-total","cb-own","cb-end"])row.removeAttribute(k);
+    row.querySelector("[data-total]")?.removeAttribute("data-total");row.querySelector("[cb-preview]")?.removeAttribute("cb-preview");
+   }
+   const topic=s=>s.replace(/^(?:(?:re|odp|aw|sv)\s*:\s*)+/i,"").trim();
+   // Virtual rows are reused. Only update metadata that actually changed.
+   function syncText(el,key,value){
+    if(!el)return;
+    if(!value){if(el.hasAttribute(key))el.removeAttribute(key);}
+    else if(el.getAttribute(key)!==value)el.setAttribute(key,value);
+   }
+   function decorate(view,row){
+    const i=row.index;
+    const reset=()=>{if(row.hasAttribute("cb-branch"))clearThread(row);};
+    if(!view||!Number.isInteger(i)||i<0||i>=view.rowCount||!w.gViewWrapper?.showThreaded||w.gViewWrapper.showGroupedBySort)return reset();
+    const child=view.getLevel(i)>0;
+    if(!child&&!view.isContainer(i))return reset();
+    const thread=view.getThreadContainingIndex(i);
+    if(!thread||thread.numChildren<2)return reset();
+    const hdr=view.getMsgHdrAt(i);
+    if(!hdr)return reset();
+    syncText(row,"cb-branch",child?"reply":"root");
+    const count=!child&&o.counts;
+    row.toggleAttribute("cb-total",!!count);
+    syncText(row.querySelector(".subject-line"),"data-total",count?String(thread.numChildren):"");
+    row.toggleAttribute("cb-end",child&&(i+1>=view.rowCount||!view.getLevel(i+1)));
+    const email=MailServices.headerParser.extractHeaderAddressMailboxes(hdr.author).trim().toLowerCase();
+    row.toggleAttribute("cb-own",mine.has(email));
+    const label=row.querySelector(".subject-line>span,.thread-card-subject-container .subject");
+    const root=label&&child&&o.excerpt&&thread.getChildHdrAt(0);
+    syncText(label,"cb-preview",root&&topic(root.mime2DecodedSubject)===topic(hdr.mime2DecodedSubject)?excerpt(hdr):"");
+   }
+   // Count UTF-16 code units as well as entries: photos can be embedded data URLs.
+   const photos=new Map();
+   let photoChars=0;
+   function photoFor(addr){
+    if(!addr)return "";
+    if(photos.has(addr)){
+     const hit=photos.get(addr);
+     photos.delete(addr);photos.set(addr,hit);
+     return hit;
+    }
+    let url="";
+    try{
+     const uri=MailServices.ab.cardForEmailAddress(addr)?.photoURL;
+     if(/^(file:|data:image\/(png|jpeg|webp);base64,)/i.test(uri||""))url=uri;
+    }catch{}
+    const limit=2*1024*1024,cost=addr.length+url.length;
+    if(cost>limit)return url;
+    while(photos.size>=500||photoChars+cost>limit){
+     const key=photos.keys().next().value;
+     photoChars-=key.length+photos.get(key).length;photos.delete(key);
+    }
+    photos.set(addr,url);photoChars+=cost;
+    return url;
+   }
+   const rendered=new WeakMap();
+   const expanded=new Set();
+   state.listen(w,"folderURIChanged",()=>{expanded.clear();queue();});
+   const refresh=()=>{
+    frame=0;
+    state.syncThreads?.();
+    const view=w.gDBView;
+    if(o.expandUnread&&view&&w.gViewWrapper?.showThreaded&&!w.gViewWrapper.showGroupedBySort){
+     const rows=Array.from(tree.querySelectorAll('tr[is^="thread-"]')).reverse();
+     for(const row of rows){
+      const i=row.index;
+      try{
+       if(!Number.isInteger(i)||i<0||i>=view.rowCount||!view.isContainer(i))continue;
+       const thread=view.getThreadContainingIndex(i);
+       if(!thread?.numUnreadChildren||expanded.has(thread.threadKey))continue;
+       expanded.add(thread.threadKey);
+       if(!view.isContainerOpen(i))view.toggleOpenState(i);
+      }catch{/* Rows can disappear during filtering. */}
+     }
+    }
+    if(o.smartThreads)for(const row of tree.querySelectorAll("tr.table-layout,tr.card-layout")){
+     try{decorate(view,row);}catch{clearThread(row);}
+    }
+    for(const row of tree.querySelectorAll("tr.card-layout")){
+     const cell=row.querySelector(".card-container");
+     if(!cell)continue;
+     const dummy=row.dataset.properties?.split(" ").includes("dummy");
+     const person=cell.querySelector(".sender");
+     const sender=person?.textContent?.trim()||"";
+     const last=rendered.get(cell);
+     if(!last||last.sender!==sender||last.person!==person||last.dummy!==dummy||!cell.style.getPropertyValue("--cb-size")){
+      rendered.set(cell,{sender,person,dummy});
+      const parts=sender.match(/^(.+?)\s*<([^<>]+@[^<>]+)>$/);
+      const alias=parts?.[1].trim();
+      if(person&&parts&&((!o.showMail&&!alias.includes("@"))||alias===parts[2]))person.setAttribute("cb-label",alias);
+      else person?.removeAttribute("cb-label");
+      cell.style.setProperty("--cb-size",o.faceSize+"px");
+      const photo=o.faces&&o.avatars&&!dummy?photoFor(parts?.[2]||sender):"";
+      if(photo){
+       cell.style.setProperty("--cb-photo","url("+JSON.stringify(photo)+")");cell.setAttribute("cb-photo","");
+      }else{cell.style.removeProperty("--cb-photo");cell.removeAttribute("cb-photo");}
+      const label=sender.split("<")[0].trim()||sender;
+      const words=label.split("@")[0].split(/[\s._-]+/u).filter(Boolean);
+      const initials=words.slice(0,2).map(s=>Array.from(s)[0]).join("").toUpperCase();
+      const tone=Array.from(sender).reduce((h,c)=>(h*31+c.codePointAt(0))%359,0);
+      if(o.avatars&&!dummy&&initials){
+       cell.setAttribute("cb-face",initials);cell.style.setProperty("--cb-hue",tone);
+      }else{cell.removeAttribute("cb-face");cell.style.removeProperty("--cb-hue");}
+     }
+     let text="";
+     if(!dummy&&o.excerpt&&!o.compact&&!row.querySelector("[cb-preview]")){
+      try{
+       const hdr=w.gDBView.getMsgHdrAt(row.index);
+       if(hdr)
+        text=(hdr.getStringProperty("preview")||"").replace(/\s+/gu," ").slice(0,180);
+      }catch{}
+     }
+     const line=cell.querySelector(".thread-card-dynamic-row");
+     syncText(line,"cb-snippet",text);
+    }
+   };
+   const queue=()=>{if(!disposed&&!frame)frame=w.requestAnimationFrame(refresh);};
+   tree.toggleAttribute("cb-no-tags",!o.cardTags);
+   const watcher=new w.MutationObserver(queue);
+   watcher.observe(tree,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:["data-properties","rows","aria-expanded","id"]});
+   queue();
+   state.unload.push(()=>{
+    watcher.disconnect();if(frame)w.cancelAnimationFrame(frame);
+    disposed=true;pending.clear();excerpts.clear();photos.clear();photoChars=0;expanded.clear();
+    tree.querySelectorAll("[cb-branch]").forEach(clearThread);
+    tree.removeAttribute("cb-no-tags");
+    for(const el of tree.querySelectorAll("[cb-label],.card-container")){
+     el.removeAttribute("cb-label");el.removeAttribute("cb-photo");el.style.removeProperty("--cb-hue");el.style.removeProperty("--cb-size");el.style.removeProperty("--cb-photo");
+    }
+    for(const e of tree.querySelectorAll("[cb-face],[cb-snippet]")){
+     e.removeAttribute("cb-face");e.removeAttribute("cb-snippet");e.style.removeProperty("--cb-hue");
+    }
+   });
   }
   function balanceColumns(w,state){
    const d=w.document,tree=id(d,"threadTree");
@@ -576,6 +1074,8 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
   function positionSearch(w,st,a){
    const fallback=st.fallback;
    if(!fallback)return;
+   if(st.titleSearch){fallback.field.hidden=!a;fallback.sync();return;}
+   if(o.searchPlace==="bar"){fallback.sync();return;}
    let lower=false;
    if(a){
     const d=a.document,ps=docs.get(d),head=id(d,"threadPaneHeaderBar");
@@ -838,12 +1338,71 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
    });
    sync();
   }
+  function templateSelect(d,input){
+    const w=d.defaultView;
+    const quick=make(d,"select","cbTabs cbQuickTemplate");
+    quick.title=tr("Wstaw szablon jako tekst","Insert template as text");
+    quick.append(make(d,"option","",tr("Szablony…","Templates…")));
+    const quickList=[...o.snippets].sort((a,b)=>Number(b.pinned)-Number(a.pinned));
+    for(const s of quickList)quick.append(make(d,"option","",(s.pinned?"★ ":"")+s.title));
+    quick.append(make(d,"option","",tr("Zarządzaj…","Manage…")));
+    quick.onchange=()=>{
+     const s=quickList[quick.selectedIndex-1];quick.selectedIndex=0;
+     if(!s){emit({kind:"templates"});return;}
+     if(/\{(imie|nazwisko|email|firma)\}/.test(s.body)&&!w.confirm(tr("W szybkiej odpowiedzi trzeba ręcznie uzupełnić zmienne odbiorcy. Kontynuować?","Recipient variables require manual completion here. Continue?")))return;
+     const value=s.body.replaceAll("{data}",new Date().toLocaleDateString(o.lang));
+     if(o.confirmTemplate&&!w.confirm(tr("Wstaw szablon?","Insert template?")+"\n\n"+value.slice(0,2000)))return;
+     const at=o.atCursor===false?input.value.length:input.selectionEnd;
+     input.setRangeText(value,at,at,"end");
+     input.dispatchEvent(new w.Event("input",{bubbles:true}));input.focus();emit({kind:"usedTemplate",id:s.id});
+    };
+    return quick;
+  }
+  /*THREAD*/
+  function styleSummary(d,pane){
+   if(!d||d.documentURI!=="chrome://messenger/content/multimessageview.xhtml"||docs.has(d))return;
+   const list=id(d,"messageList");if(!list||o.threadView==="native")return;
+   const state=setupDoc(d,"summary"),w=d.defaultView;
+   installThread(d,pane,state,list);
+   const update=()=>{
+    for(const row of list.children){
+     const author=row.querySelector(".author"),primary=row.querySelector(".primary");
+     if(!author||!primary)continue;
+     const text=author.textContent.trim();
+     const parts=text.match(/^(.+?)\s*<([^<>]+@[^<>]+)>$/);
+     if(parts&&!o.showMail&&(!parts[1].includes("@")||parts[1]===parts[2])){
+      author.setAttribute("cb-name",parts[1]);author.title=text;
+     }
+     if(primary.localName==="span"&&!primary.hasAttribute("tabindex")){
+      primary.tabIndex=0;primary.setAttribute("role","button");primary.setAttribute("cb-interactive","");
+     }
+    }
+   };
+   const observer=new w.MutationObserver(update);
+   observer.observe(list,{childList:true,subtree:true,characterData:true});
+   state.listen(list,"keydown",e=>{
+    if((e.key==="Enter"||e.key===" ")&&e.target.hasAttribute("cb-interactive")){e.preventDefault();e.target.click();}
+   });
+   state.listen(list,"click",e=>{
+    if(e.button||e.target.closest(".primary,.tags,.star,button,a")||!w.getSelection().isCollapsed)return;
+    e.target.closest("li")?.querySelector(".primary")?.click();
+   });
+   state.unload.push(()=>{
+    observer.disconnect();
+    for(const node of list.querySelectorAll("[cb-interactive]"))for(const name of ["role","tabindex","cb-interactive"])node.removeAttribute(name);
+    for(const node of list.querySelectorAll("[cb-name]")){node.removeAttribute("cb-name");node.removeAttribute("title");}
+   });
+   update();
+  }
   function setupDoc(d,kind){
    if(docs.has(d))return docs.get(d);
    const w=d.defaultView,root=d.documentElement;
    const state={kind,nodes:[],unload:[],add(x){this.nodes.push(x);return x;},
     listen(x,name,fn,capture=false){x.addEventListener(name,fn,capture);this.unload.push(()=>x.removeEventListener(name,fn,capture));}};
    docs.set(d,state);
+   for(const [key,value] of Object.entries({nostripe:!o.stripe,nolines:!o.lines,nocount:!o.counts,notools:!o.showTools,nomenu:!o.showMenu,nofolder:!o.showFolder,tight:o.spacing})){
+    root.toggleAttribute("cb-"+key,!!value);state.unload.push(()=>root.removeAttribute("cb-"+key));
+   }
    root.setAttribute("cb-theme",o.theme);root.setAttribute("cb-window",kind);
    const style=state.add(make(d,"style","",CSS));
    (d.head||root).append(style);
@@ -867,11 +1426,11 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
     const bar=state.add(make(d,"div","cbBar"));bar.id="cbBar";
     const keys=primary?o.buttons:["prev","next","reply","all","forward","archive","delete","print"];
     const names={...o.names,prev:tr("Poprzednia","Previous"),next:tr("Następna","Next")};
-    for(const k of keys)if(names[k])bar.append(button(d,k,names[k],()=>execute(w,k),!o.labels));
+    for(const k of keys)if(names[k])bar.append(k==="fileTo"?filingButton(d,state,()=>id(d,"tabmail").currentAbout3Pane):button(d,k,names[k],()=>execute(w,k),!o.labels));
     bar.append(make(d,"div","cbSpace"));
     if(primary){
      const brand=state.add(make(d,"div","cbBrand"));
-     const logo=make(d,"img");logo.src=ext.rootURI.resolve("wing.svg");logo.width=23;
+     const logo=make(d,"img");logo.src=ext.rootURI.resolve("shiftbird-96.png");logo.width=23;
      state.title=make(d,"span");brand.append(logo,state.title);
      id(d,"unifiedToolbarContent")?.before(brand);
      setupQuota(d,state);
@@ -880,10 +1439,16 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
      if(ab)state.listen(ab,"click",e=>{if(!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&e.button===0){e.preventDefault();e.stopImmediatePropagation();execute(w,"contacts");}},true);
      state.findModel={text:"",scope:"account"};
      const fallback=state.fallback=makeSearch(d,w,state.findModel);
-     bar.append(fallback.field);
+     if(o.searchPlace==="top"&&id(d,"unifiedToolbarContent")){
+      state.titleSearch=true;
+      const box=fallback.field.querySelector(".cbSearchBox");
+      box.insertBefore(box.querySelector("[data-action=search]"),box.querySelector(".cbQuery"));
+      box.append(fallback.field.querySelector("[data-action=advanced]"));
+      id(d,"unifiedToolbarContent").before(state.add(fallback.field));
+     }else bar.append(fallback.field);
      state.advanced=()=>{fallback.sync();fallback.openAdvanced();};
      layoutMenus(w,state,bar);
-     const select=make(d,"select","cbTabs");select.title=tr("Okno","Window");
+     const select=make(d,"select","cbTabs");select.title=tr("Okno","Window");select.setAttribute("aria-label",select.title);
      select.addEventListener("change",()=>{const tm=id(d,"tabmail");tm.switchToTab(tm.tabInfo[+select.value]);});
      bar.append(select);state.select=select;
      id(d,"titlebar").append(bar);
@@ -907,7 +1472,7 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
      state.count=make(d,"span","cbCount");bar.append(state.count);
      id(d,"mail-toolbox").after(bar);
     }
-    bar.append(button(d,"settings",tr("Ustawienia ClassicBird","ClassicBird settings"),()=>emit({kind:"settings"}),true));
+    bar.append(button(d,"settings",tr("Ustawienia ShiftBird","ShiftBird settings"),()=>emit({kind:"settings"}),true));
     if(primary){
      // Measure the visible controls after flex has sized the search box.
      // A hidden Get button has a zero rectangle when switching tabs.
@@ -919,6 +1484,7 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
        bar.setAttribute("cb-fit",size);
       }
      };
+     state.fitBar=fit;
      const observer=new w.ResizeObserver(fit);
      observer.observe(bar);observer.observe(state.select);
      const visibility=new w.MutationObserver(fit);
@@ -929,24 +1495,40 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
      fit();
     }
     state.listen(w,"keydown",e=>{
+     if(e.key!=="F7"&&e.key!=="Escape")return;
      if([...docs.keys()].some(doc=>doc.defaultView?.browsingContext?.topChromeWindow===w&&doc.querySelector(".cbNoteEditor[open]")))return;
      if(e.key==="F7"&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.shiftKey){
       e.preventDefault();e.stopImmediatePropagation();if(primary)state.advanced();else emit({kind:"search"});
      }
      if(e.key==="Escape"&&!e.defaultPrevented){
       const browser=primary?id(d,"tabmail")?.currentAbout3Pane?.messageBrowser:id(d,"messageBrowser");
-      if(docs.get(browser?.contentDocument)?.escapeFiles?.()){e.preventDefault();e.stopImmediatePropagation();return;}
+      const message=browser?.contentDocument;
+      const popup=message?.querySelector(".cbViewWrap > :popover-open");
+      if(popup){
+       e.preventDefault();e.stopImmediatePropagation();
+       popup.hidePopover();
+       popup.parentElement.firstElementChild.focus({preventScroll:true});
+       return;
+      }
+      if(message?.activeElement?.matches("textarea,input,select,[contenteditable=true]"))return;
+      if(docs.get(message)?.escapeFiles?.()){e.preventDefault();e.stopImmediatePropagation();return;}
      }
      if(!primary&&e.key==="Escape"&&!e.defaultPrevented&&!e.target.closest?.("input,textarea,select")&&!d.querySelector('[panelopen="true"],[open="true"]')){
       e.preventDefault();w.close();
      }
     },true);
    }else if(kind==="pane"){
+    const summary=w.multiMessageBrowser;
+    if(summary){
+     const apply=()=>styleSummary(summary.contentDocument,w);
+     state.listen(summary,"load",apply,true);apply();
+    }
     if(o.buttons.includes("new"))root.setAttribute("cb-has-compose","true");
     id(d,"folderPaneHeaderBar")?.append(state.add(make(d,"span","cbFolderTitle",tr("Foldery","Folders"))));
     bindPaneLayout(w,state);
-    notePane(w,state);
-    balanceColumns(w,state);
+    if(w.paneLayout?.messagePaneSplitter)for(const e of ["splitter-expanded","splitter-collapsed"])state.listen(w.paneLayout.messagePaneSplitter,e,update);
+    notePane(w,state);threadSwitch(w,state);
+    columnWidths(w,state);balanceColumns(w,state);styleCards(w,state);
     bindReader(w,state,top);
     state.listen(w,"folderURIChanged",()=>{
      if(id(top.document,"tabmail")?.currentAbout3Pane===w)docs.get(top.document)?.checkQuota?.(true);
@@ -968,13 +1550,21 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
       }
       const box=id(d,"qfb-qs-textbox");if(box?.overrideSearchTerm)box.overrideSearchTerm("");
       q.reflectFiltererState();q.updateSearch();update();
-     }));
+     },false,{clear:"filterAll",unread:"filterUnread",starred:"filterStar",attachment:"paperclip"}[k]));
     id(d,"threadPane").append(filters);state.filters=filters;
    }else if(kind==="message"){
-    try{setupHeader(w,state);}catch(e){console.error("ClassicBird header",e);}
-    try{installFiles(w,state,top);}catch(e){console.error("ClassicBird attachments",e);}
+    try{setupHeader(w,state);}catch(e){console.error("ShiftBird header",e);}
+    try{installFiles(w,state,top);}catch(e){console.error("ShiftBird attachments",e);}
     noteReader(w,state);
+    if(state.headerActions)routeHeader(w,state,id(d,"messageHeader"),top);
     if(o.darkText)darkText(w,state);
+    if(o.quotes){
+     let active;
+     const css="data:text/css,"+encodeURIComponent('blockquote[type="cite"],.moz-cite-prefix{display:none!important}');
+     const clear=()=>{try{active?.removeSheetUsingURIString(css,1);}catch{}active=null;};
+     const apply=()=>{clear();try{active=id(d,"messagepane").contentWindow.windowUtils;active.loadSheetUsingURIString(css,1);}catch{}};
+     state.listen(w,"MsgLoaded",apply);state.unload.push(clear);apply();
+    }
     if(!o.quick)return state;
     const row=state.add(make(d,"div","cbQuick")),input=make(d,"textarea","cbDraft");
     input.rows=1;input.placeholder=tr("Napisz szybką odpowiedź…   Ctrl+Enter otwiera edytor","Write a quick reply…   Ctrl+Enter opens the editor");
@@ -1029,19 +1619,7 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
      button(d,"all",tr("Odpowiedz wszystkim","Reply all"),()=>reply("all")),
      button(d,"attach",tr("Dodaj załącznik…","Attach file…"),()=>reply("attach")),
      button(d,"collapse",tr("Zwiń","Collapse"),()=>{expand(false);toggle.focus();}));
-    const quick=make(d,"select","cbTabs cbQuickTemplate");
-    quick.title=tr("Wstaw szablon jako tekst","Insert template as text");
-    quick.append(make(d,"option","",tr("Szablony…","Templates…")));
-    const quickList=[...o.snippets].sort((a,b)=>Number(b.pinned)-Number(a.pinned));
-    for(const s of quickList)quick.append(make(d,"option","",(s.pinned?"★ ":"")+s.title));
-    quick.append(make(d,"option","",tr("Zarządzaj…","Manage…")));
-    quick.onchange=()=>{
-     const s=quickList[quick.selectedIndex-1];quick.selectedIndex=0;
-     if(!s){emit({kind:"templates"});return;}
-     if(/\{(imie|nazwisko|email|firma)\}/.test(s.body)&&!w.confirm(tr("W szybkiej odpowiedzi trzeba ręcznie uzupełnić zmienne odbiorcy. Kontynuować?","Recipient variables require manual completion here. Continue?")))return;
-     input.setRangeText(s.body.replaceAll("{data}",new Date().toLocaleDateString(o.lang)),input.selectionEnd,input.selectionEnd,"end");
-     input.dispatchEvent(new w.Event("input",{bubbles:true}));input.focus();emit({kind:"usedTemplate",id:s.id});
-    };
+    const quick=templateSelect(d,input);
     actions.prepend(quick);
     row.append(toggle,input,actions);state.collapse=()=>expand(false);
     id(d,"attachmentView").after(row);sync();
@@ -1049,30 +1627,37 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
     const bar=id(d,"composeToolbar2"),box=id(d,"composeContentBox");
     if(!bar||!box)return state;
     // Window-local user sheet, separate from the MIME document and undo history.
-    let removeSheet=()=>{};
+    let removeSheet=()=>{},editorDark=null;
+    const systemDark=w.matchMedia("(prefers-color-scheme: dark)");
+    const isDark=()=>editorDark??(o.theme==="dark"||(o.theme==="system"&&systemDark.matches));
+    const theme=button(d,"sun","",()=>{
+     editorDark=!isDark();paintEditor();
+    },true);
     function paintEditor(){
      removeSheet();
      const frame=id(d,"messageEditor"),view=frame?.contentWindow;
      if(!view||!frame.contentDocument?.body)return;
-     const palette=w.getComputedStyle(root);
-     const bg=palette.getPropertyValue("--cb-bg"),ink=palette.getPropertyValue("--cb-ink"),accent=palette.getPropertyValue("--cb-blue");
+     const dark=isDark();
+     const bg=dark?"#141d2a":"#fff",ink=dark?"#e7eefb":"#172337";
+     theme.title=dark?tr("Przełącz edytor na jasny motyw","Switch editor to light mode"):tr("Przełącz edytor na ciemny motyw","Switch editor to dark mode");
+     theme.setAttribute("aria-label",theme.title);
+     theme.querySelector("path").setAttribute("d",dark?glyphs.sun[1]:"M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z");
      const rules=`
-       html { background-color:${bg} !important; color:${ink}; }
+       html { color-scheme:${dark?"dark":"light"}!important; background-color:${bg} !important; color:${ink}; }
        body:not([bgcolor]):not([style*="background"]) {background-color:${bg}!important}
        body:not([text]):not([style*="color"]):not([bgcolor]):not([style*="background"]) {color:${ink}!important}
        body {margin:16px 21px!important}
-       .moz-signature {border-inline-start:3px solid ${accent};padding-inline-start:12px}
      `;
      try{
       const utils=view.windowUtils,uri="data:text/css;charset=utf-8,"+encodeURIComponent(rules);
       utils.loadSheetUsingURIString(uri,utils.USER_SHEET);
       removeSheet=()=>{try{utils.removeSheetUsingURIString(uri,utils.USER_SHEET);}catch{}};
-     }catch(e){console.warn("ClassicBird editor style",e);}
+     }catch(e){console.warn("ShiftBird editor style",e);}
     }
     state.unload.push(()=>removeSheet());
     state.listen(w,"compose-editor-ready",paintEditor);
     state.listen(id(d,"messageEditor"),"load",paintEditor,true);
-    state.listen(w.matchMedia("(prefers-color-scheme: dark)"),"change",paintEditor);
+    state.listen(systemDark,"change",paintEditor);
     paintEditor();
     const label=tr("Szablony","Templates");
     const panel=state.add(make(d,"aside","cbTemplates"));
@@ -1093,10 +1678,6 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
      sig.scrollIntoView({block:"nearest"});
     });
     signature.title=tr("Przejdź do podpisu lub skonfiguruj go w ustawieniach konta","Go to signature or configure it in account settings");
-    const theme=button(d,"sun",tr("Zmień motyw okna","Switch window theme"),()=>{
-     const dark=root.getAttribute("cb-theme")==="dark"||(root.getAttribute("cb-theme")==="system"&&w.matchMedia("(prefers-color-scheme: dark)").matches);
-     root.setAttribute("cb-theme",dark?"light":"dark");paintEditor();
-    },true);
     const saveDraft=button(d,"saveDraft",tr("Zapisz szkic","Save draft"),()=>w.goDoCommand("cmd_saveAsDraft"));
     const command=id(d,"cmd_saveAsDraft");
     if(command){
@@ -1200,7 +1781,9 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
    });
    const text=lookup(s.body),sub=lookup(s.subject);
    if(/\{(imie|nazwisko|email|data|firma)\}/.test(text+(s.whole?sub:""))&&!w.confirm(tr("Nie wszystkie zmienne mają wartość. Wstawić z oznaczeniami do uzupełnienia?","Some variables are missing. Insert with placeholders?")))return false;
+   if(o.confirmTemplate&&!w.confirm(tr("Wstaw szablon?","Insert template?")+"\n\n"+text.slice(0,2000)))return false;
    w.GetCurrentEditorElement().focus();
+   if(o.atCursor===false){const body=w.GetCurrentEditorElement().contentDocument.body;ed.selection.collapse(body,body.childNodes.length);}
    if(!ed.selection.isCollapsed)ed.selection.collapseToEnd();
    if(s.format==="html"&&w.gMsgCompose?.composeHTML)ed.QueryInterface(Ci.nsIHTMLEditor).insertHTML(lookup(s.html,true));
    else ed.insertText(text);
@@ -1219,7 +1802,7 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
    for(const fn of state.unload)try{fn();}catch{}
    for(const n of state.nodes)try{n.remove();}catch{}
    try{
-    for(const k of ["cb-theme","cb-window","cb-hide-tabs","cb-mail","cb-no-spaces","cb-has-compose"])d.documentElement.removeAttribute(k);
+    for(const k of ["cb-theme","cb-window","cb-hide-tabs","cb-mail","cb-settings","cb-addons","cb-no-spaces","cb-has-compose"])d.documentElement.removeAttribute(k);
    }catch{}
   }
   function attachMessage(b){
@@ -1233,17 +1816,36 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
     const tm=id(d,"tabmail");if(!tm?.currentTabInfo)return;
     const s=setupDoc(d,"main"),a=tm.currentAbout3Pane;
     const root=d.documentElement;
-    root.toggleAttribute("cb-hide-tabs",o.tabs==="never"||(o.tabs==="auto"&&tm.tabInfo.length===1));
+    if(a)lastMail.set(tm,a);
+    const uri=tm.currentTabInfo.browser?.currentURI?.spec||"";
+    const settings=uri.split("#")[0]===ext.baseURI.resolve("options.html");
+    root.toggleAttribute("cb-hide-tabs",!settings&&(o.tabs==="never"||(o.tabs==="auto"&&tm.tabInfo.length===1)));
     root.toggleAttribute("cb-mail",!!a);
+    root.toggleAttribute("cb-settings",settings);
+    root.toggleAttribute("cb-addons",settings||uri.startsWith("about:addons"));
     s.checkQuota?.();
     if(a)s.updateAccount?.();
     root.toggleAttribute("cb-no-spaces",!!a&&!!o.hideSpaces);
-    const title=(a?.gFolder?.name||tm.currentTabInfo.title||"Mail")+"   –   ClassicBird";
+    const title=settings?tm.currentTabInfo.title:(a?.gFolder?.name||tm.currentTabInfo.title||"Mail")+"   –   ShiftBird";
     if(s.title&&s.title.textContent!==title)s.title.textContent=title;
     if(s.stats){
      const f=a?.gFolder;
-     const counts=f&&!f.isServer?tr("Wiadomości: ","Messages: ")+f.getTotalMessages(false)+"     ·     "+tr("Nieprzeczytane: ","Unread: ")+f.getNumUnread(false):"";
-     if(s.stats.textContent!==counts)s.stats.textContent=counts;
+     const total=f&&!f.isServer?f.getTotalMessages(false):-1;
+     const unread=total>=0?f.getNumUnread(false):-1;
+     const key=total+"/"+unread;
+     if(s.stats.dataset.counts!==key){
+      s.stats.dataset.counts=key;
+      s.stats.replaceChildren();
+      if(total>=0){
+       const count=(label,n,cls)=>{
+        const item=make(d,"span",cls,label);
+        item.append(make(d,"b","",n.toLocaleString(o.lang)));
+        s.stats.append(item);
+       };
+       count(tr("Wiadomości: ","Messages: "),total,"cbTotal");
+       if(unread>=0)count(tr("Nieprzeczytane: ","Unread: "),unread,unread?"cbUnread":"");
+      }
+     }
     }
     const list=tm.tabInfo.map(t=>t.title||t.mode.name);
     if(s.select&&s.labels!==JSON.stringify(list)){
@@ -1251,18 +1853,20 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
      list.forEach((v,i)=>{const opt=make(d,"option","",v);opt.value=i;s.select.append(opt);});
     }
     if(s.select){
-     if(s.select.hidden!==(list.length<2))s.select.hidden=list.length<2;
+     s.select.hidden=!o.tabSwitcher||list.length<2;
      const i=tm.tabInfo.indexOf(tm.currentTabInfo);
      if(s.select.selectedIndex!==i&&d.activeElement!==s.select)s.select.selectedIndex=i;
+     const caption=list[s.select.selectedIndex]||list[i]||tr("Okno","Window");
+     if(s.select.title!==caption)s.select.title=caption;
     }
     if(!a||a.document?.readyState!=="complete")positionSearch(w,s,null);
     if(a?.document?.readyState==="complete"&&id(a.document,"threadPane")){
      const pane=setupDoc(a.document,"pane");
-     syncPane(a.document,pane);
-     positionSearch(w,s,a);
+     syncPane(a.document,pane);pane.syncThreads?.();
+     positionSearch(w,s,a);routeActions(w,s,a);
      const f=a.quickFilterBar?.filterer?.filterValues||{};
      for(const b of pane.filters.children)pressed(b,b.dataset.action==="clear"?!f.unread&&!f.starred&&!f.attachment:!!f[b.dataset.action]);
-     attachMessage(a.messageBrowser);
+     attachMessage(a.messageBrowser);styleSummary(a.multiMessageBrowser?.contentDocument,a);
     }
    }else if(kind==="mail:messageWindow"){
     const state=setupDoc(d,"reader"),r=reading.get(w.browsingContext.id);
@@ -1283,7 +1887,7 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
    const handle=win.setTimeout(()=>{
     queued.delete(win);
     if(!o||win.closed)return;
-    try{refresh(win);}catch(e){console.error("ClassicBird refresh",e);}
+    try{refresh(win);}catch(e){console.error("ShiftBird refresh",e);}
    },0);
    queued.set(win,handle);
   }
@@ -1326,6 +1930,7 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
      try{d.defaultView.paneLayout.messagePaneSplitter.isCollapsed=originals.get(d);}catch{}
     }
    }
+   for(const entry of [...loading.values()])try{entry.release();}catch{}
    owner.layout=null;stop();unregisterNotes();applyPrefs();drafts.clear();loading.clear();reading.clear();owner.updateReader=null;requests.clear();};
   return {classicBird:{
    async nativeImport(){const w=main();if(!w)throw Error("Open Thunderbird");w.focus();await w.toImport("addressBook");},
@@ -1343,10 +1948,29 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
      lastSide=saved?.lastSide==="right"?"right":"bottom";
      mode=layouts.includes(saved?.mode)?saved.mode:"bottom";
     }
-    owner.layout=k=>k==="current"?mode:applyLayout(k);
-    applyPrefs();applyLayout(mode,!first);start();
+    if(o.nativeLayout){
+     const pane=activePane()?.paneLayout;
+     lastSide=Services.prefs.getIntPref(panePref,0)===2?"right":"bottom";
+     mode=pane?.messagePaneSplitter?.isCollapsed?"window":lastSide;
+    }
+    owner.layout=(k,data)=>{
+     if(k==="columns"||k==="saveColumns")return columnSettings(activePane(),k==="columns"?null:data);
+     if(k==="folder"){
+      const f=activePane()?.gFolder;
+      return f&&!f.isServer?JSON.stringify([f.URI,f.name]):"";
+     }
+     if(k==="current")return mode;
+     if(k==="view")return Services.prefs.getIntPref("mail.threadpane.listview",0)===1?"table":"cards";
+     if(k==="density")return Services.prefs.getIntPref("mail.uidensity",1)===0?"compact":"standard";
+     if(["date","thread","flat"].includes(k)){
+      const a=activePane();
+      return setGrouping(a,k);
+     }
+     return applyLayout(k,false,false,true);
+    };
+    applyPrefs();applyLayout(mode,false);start();
    },
-   async layout(k){return owner.layout?.(k)||"bottom";},
+   async layout(k,data){return owner.layout?.(k,data)??"bottom";},
    async open(ids,index){
     const w=openOne(mail(ids[index]));const key=w.browsingContext.id;
     reading.set(key,{ids,index});owner.updateReader?.(w);

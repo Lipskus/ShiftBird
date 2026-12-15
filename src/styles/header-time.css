@@ -1,0 +1,30 @@
+/* The divider sits in the gap and disappears past the inline edge on wrap. */
+#messageHeader[cb-reader][cb-modern] .cbTimeline,
+:root[cb-thread] .cbOpen .cbTimes{
+ justify-content:end!important;column-gap:18px!important;row-gap:3px;
+ overflow:clip;font-variant-numeric:tabular-nums;
+ & >.cbDay{
+  margin:0;padding:0;border:0;white-space:nowrap;position:relative;
+  color:color-mix(in srgb,var(--cb-ink) 76%,var(--cb-panel));
+ }
+ & >.cbDay:not(:last-child)::after{
+  content:"";position:absolute;inset-inline-end:0;box-shadow:10px 0 var(--cb-line);
+  inset-block:10%;width:1px;
+ }
+ & time{font-weight:600;color:var(--cb-ink)}
+}
+:root[cb-thread] .cbOpen .cbTimes{
+ overflow-clip-margin:content-box 0;
+ & .cbStamp{color:color-mix(in srgb,var(--cb-ink) 76%,var(--cb-panel))}
+}
+/* Let the two clocks wrap together before allowing individual timestamps to split. */
+:is(.cbTimeline,.cbTimes)>.cbClockGroup{
+ display:inline-flex;flex:0 1 max-content;min-width:0;max-width:100%;
+ flex-wrap:wrap;justify-content:end;align-items:center;gap:4px 8px;
+ font-variant-numeric:tabular-nums;
+}
+.cbClockGroup>:is(.cbStamp,.cbDelta,.cbMoment,.cbZone){white-space:nowrap}
+@media(max-width:480px){
+ :is(.cbTimeline,.cbTimes)>.cbClockGroup{column-gap:5px}
+ #messageHeader[cb-reader][cb-modern] .cbMoment{gap:4px}
+}

@@ -102,7 +102,7 @@ function screenWizard(){
   const errors=w.records.filter(r=>r.error);
   content=stats([[tr("Dodane"),w.records.filter(r=>r.result===tr("Dodano")).length,"green"],[tr("Zaktualizowane"),w.records.filter(r=>r.result===tr("Zaktualizowano")).length,"blue"],[tr("Pominięte"),w.records.filter(r=>r.result===tr("Pominięto")).length,"gold"],[tr("Błędy"),errors.length,"red"]])+panelBox(tr("Wiersze wymagające poprawy")+G+(errors.length?B("errors",tr("Pobierz błędne wiersze CSV"),"down","border"):""),'<div class=scroll style="max-height:260px">'+(errors.length?recordTable(errors):msg(tr("Nie wykryto błędów.")))+'</div>')+'<br>'+panelBox(tr("Historia importu"),'<div class="row pad">'+E(w.file.name)+" → "+E(book.name)+G+B("report",tr("Pobierz raport"),"down","border")+(undoLog?B("undo",tr("Cofnij import"),"undo","border","","gold"):"")+'</div>');
  }
- app.innerHTML='<div class=steps>'+stages.map((t,j)=>'<div class="step '+(i===j?'sel':'')+'"><div class=num>'+(j<i?I("check","green"):j+1)+'</div>'+t+'</div>').join('<div class=grow style="border-top:1px solid var(--b)"></div>')+'</div><div class=wrap><h2>'+heading+'</h2><p class=lead>'+E(i===0?tr("Przed zapisem sprawdzisz wynik i wybierzesz sposób obsługi duplikatów."):w.file.name+"　→　"+book.name)+'</p>'+content+'</div><div class="foot importfoot">'+B("cancel",i===4?tr("Kolejny import"):tr("Anuluj"))+G+(i>0&&i!==4?B("back","‹ "+tr("Poprzednia"),"","border"):"")+B("forward",forward,"","primary")+'</div>'+foot((tr("Import kontaktów　│　Krok")+" ")+(i+1)+" / 5");
+ renderUI(app,'<div class=steps>'+stages.map((t,j)=>'<div class="step '+(i===j?'sel':'')+'"><div class=num>'+(j<i?I("check","green"):j+1)+'</div>'+t+'</div>').join('<div class=grow style="border-top:1px solid var(--b)"></div>')+'</div><div class=wrap><h2>'+heading+'</h2><p class=lead>'+E(i===0?tr("Przed zapisem sprawdzisz wynik i wybierzesz sposób obsługi duplikatów."):w.file.name+"　→　"+book.name)+'</p>'+content+'</div><div class="foot importfoot">'+B("cancel",i===4?tr("Kolejny import"):tr("Anuluj"))+G+(i>0&&i!==4?B("back","‹ "+tr("Poprzednia"),"","border"):"")+B("forward",forward,"","primary")+'</div>'+foot((tr("Import kontaktów　│　Krok")+" ")+(i+1)+" / 5"));
  if(!i){el("drop").ondragover=e=>e.preventDefault();el("drop").ondrop=e=>{e.preventDefault();if(e.dataTransfer.files[0])loadFile(e.dataTransfer.files[0]).catch(fail)};el("target").onchange=e=>{w.target=e.target.value;w.list="";screenWizard()};el("list").onchange=e=>w.list=e.target.value}
  if(i===1)for(const id of ["sep","encoding","header"])if(el(id))el(id).onchange=e=>{w[id]=id==="header"?e.target.checked:e.target.value;try{gridRows(w);screenWizard()}catch(x){notice(x.message)}};
  if(i===2){w.mapping.forEach((_,j)=>el("m"+j).onchange=e=>w.mapping[j]=e.target.value);el("remember").onchange=e=>w.remember=e.target.checked}
@@ -117,7 +117,7 @@ async function logChanges(){
  if(undoLog?.entries.length)await storage.set({importUndo:undoLog});
  else{undoLog=null;await storage.remove("importUndo")}
 }
-function progress(t){app.innerHTML='<div class=wrap><h2>'+E(t)+'</h2>'+msg(tr("Pozostaw okno otwarte do zakończenia operacji."))+'</div>'}
+function progress(t){renderUI(app,'<div class=wrap><h2>'+E(t)+'</h2>'+msg(tr("Pozostaw okno otwarte do zakończenia operacji."))+'</div>')}
 async function commit(w){
  if(busy)return;
  const count=w.records.filter(r=>!r.error&&r.mode!=="skip").length;

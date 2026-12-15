@@ -1,66 +1,52 @@
-![ClassicBird for Thunderbird](docs/images/classicbird.svg)
+# ShiftBird
 
-<p align="center">
-  <strong>English</strong> · <a href="README.pl.md">Polski</a> &nbsp; | &nbsp;
-  <a href="#install">Install</a> · <a href="docs/privacy.md">Privacy</a> · <a href="CONTRIBUTING.md">Build &amp; contribute</a> · <a href="https://buycoffee.to/lipskus">Buy me a coffee</a>
-</p>
+**[Download ShiftBird 1.0.1 for Thunderbird](https://github.com/Lipskus/ShiftBird/raw/main/downloads/ShiftBird-1.0.1.xpi)** · [SHA-256](downloads/SHA256SUMS) · [Polski](README.pl.md) · [Contributing](CONTRIBUTING.md) · [Buy me a coffee](https://buycoffee.to/lipskus)
 
-ClassicBird brings a compact, three-pane inbox to Thunderbird. Keep a reminder beside a message, insert a saved reply while you write, and check duplicate contacts before they reach your address book.
+ShiftBird is a Thunderbird add-on for people who work through long message lists. Choose a table or cards, keep replies near the message and open a conversation without losing your place in the folder.
 
-**[Download ClassicBird 1.0rc8.6 · XPI](https://github.com/Lipskus/ClassicBird/raw/main/downloads/ClassicBird-1.0rc8.6.xpi)** &nbsp; · &nbsp; Release candidate &nbsp; · &nbsp; Thunderbird Desktop 153–162 &nbsp; · &nbsp; [SHA-256](downloads/SHA256SUMS)
+**1.0.1 · MPL 2.0**  
+The manifest accepts Thunderbird 153 through 162. Linux checks cover 153.9.0esr and 162.0. Windows testing is still pending.
 
-[![ClassicBird inbox with a private reminder in the message list and reading pane](docs/images/inbox.png)](docs/images/inbox.png)
+![Table view with the reading pane below the message list](docs/images/promo-bottom.png)
 
-## Everyday mail
+[User guide](docs/guide.md) · [Data and permissions](PRIVACY.md) · [Security review](SECURITY.md) · [Changes](CHANGELOG.md)
 
-| To do this | In ClassicBird |
+## Install or update
+
+1. Back up your Thunderbird profile before installing ShiftBird. Obtain the XPI from a source you trust or build it locally.
+2. Open **Add-ons and Themes**, use the gear menu and choose **Install Add-on From File**. Select the XPI and review the permission prompt.
+3. On first run, choose **Cards**, **Table view** or **Keep Thunderbird layout**. You can reopen setup from ShiftBird settings.
+
+For upgrades, install over the existing version. The extension keeps its original ID, `classicbird@sailman.eu`, so Thunderbird can associate the update with the existing profile. ShiftBird uses a privileged Thunderbird Experiment. Read [Security](SECURITY.md) before installing.
+
+## Choose a workflow
+
+| Task | Where to start |
 | --- | --- |
-| Find a conversation | Press **F7**, choose a folder or account, combine criteria and save the search for next time. |
-| Read side by side | Move the reading pane to the right, keep it below the list or open messages in separate windows. |
-| Remember a follow-up | Choose **Note**. The first line appears in its own column. The full note stays above the message and out of replies. |
-| Reply from a template | Open **Templates** in the composer. Insert plain text or formatted HTML, then review the recipient fields before sending. |
+| Scan many messages | Choose Table view and configure Table columns. |
+| Follow a long thread | Open Conversations and enable the thread preview. |
+| Avoid duplicate actions | Select Smart under Toolbar → Action layout. |
+| Find messages across folders | Press F7 and combine conditions with AND or OR. |
+| Reuse a reply | Open Templates and save a text or HTML template. |
+| Import contacts | Review field mapping and duplicates before writing to the destination address book. |
 
-## Templates and contacts
+![Cards with the reading pane on the right](docs/images/promo-side.png)
 
-[![Template library with categories, an HTML editor and a preview tab](docs/images/templates.png)](docs/images/templates.png)
+![A conversation with the latest message expanded](docs/images/promo-thread.png)
 
-Pin frequent replies, group them by category and choose which account sees each template. Switch between visual editing, HTML source and preview. Quick replies use the plain-text version.
+![First run with the three mail layout choices](docs/images/setup.png)
 
-| [Address book](docs/images/contacts.png) | [Duplicate review](docs/images/import.png) |
-| --- | --- |
-| [![Contacts in the light theme](docs/images/contacts.png)](docs/images/contacts.png) | [![Comparing an incoming contact with an existing card](docs/images/import.png)](docs/images/import.png) |
-| Choose columns, sort contacts and export a selection. | Compare fields before skipping, filling or replacing a match. |
+The mailbox screenshots show Thunderbird with fictional mail. Some native labels were translated into English for the demo. Settings screenshots use simulated Thunderbird APIs. The previews inside Settings are part of the extension UI.
 
-## Message rules and IMAP storage
+## Build from source
 
-Open **Filters → New** to choose when a rule runs, match conditions and add actions. The editor warns you when a rule matches every message.
+Use Python 3.11+ and Node.js 20+ on PATH. The build runs offline from the project root.
 
-[![Rule editor with two subject conditions, Polish interface](docs/images/rule-editor.png)](docs/images/rule-editor.png)
+```sh
+python build.py
+python tests/policy.py
+node tests/action-plan.cjs
+python tests/cache.py
+```
 
-Hover over the [IMAP storage meter](docs/images/imap.png) to see usage and capacity. When the server reports a storage limit, ClassicBird can also show it below Thunderbird’s usual display threshold.
-
-## Languages
-
-Open **ClassicBird settings → Extension language**. Keep automatic detection or choose a language and click **Save settings**. Reopen any add-on windows that were already open. Thunderbird’s own menus and fields follow the application language.
-
-Polski · English · Deutsch · Français · Español · Italiano · Português · Русский · Українська · Svenska · Dansk · Norsk bokmål
-
-## Install
-
-1. Check your Thunderbird version under **Help → About Thunderbird**. Save drafts and back up your profile before trying this release candidate.
-2. [Download the XPI](https://github.com/Lipskus/ClassicBird/raw/main/downloads/ClassicBird-1.0rc8.6.xpi). Leave the file compressed.
-3. Open **Add-ons and Themes → Extensions → ⚙ → Install Add-on From File…** and select the XPI.
-4. Review the [permissions](docs/privacy.md) before confirming. Open ClassicBird settings to choose the layout and toolbar buttons.
-
-> [!IMPORTANT]
-> ClassicBird uses Thunderbird’s privileged Experiment API to change native windows. It has full application access. Try a separate profile first if you rely on Thunderbird for daily work.
-
-### Before importing contacts
-
-Start with a new local address book. The wizard accepts CSV, TSV, simple XLSX sheets and basic vCard or LDIF files, up to 10 MB and 10,000 contacts. Verify column mapping and leading zeros in phone numbers. Matching uses the primary email address.
-
-Only the latest import can be undone. Cards edited afterwards are skipped. Keep a separate backup.
-
----
-
-Independent Thunderbird add-on · [Mozilla Public License 2.0](LICENSE) · [Report a bug](https://github.com/Lipskus/ClassicBird/issues/new/choose) · [Support ClassicBird](https://buycoffee.to/lipskus)
+The package is written to `dist/ShiftBird-1.0.1.xpi`. See [Testing](docs/testing.md) for Thunderbird and browser checks. The [license](LICENSE) is Mozilla Public License 2.0.

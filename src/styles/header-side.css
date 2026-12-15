@@ -1,0 +1,51 @@
+#messageHeader[cb-reader][cb-modern][cb-side]{
+ --cb-edge:14px;
+ @media(max-width:560px){--cb-edge:10px}
+ grid-template-columns:minmax(0,1fr)!important;
+ padding-inline:var(--cb-edge)!important;
+ padding-block:9px 5px!important;
+ & #expandedfromBox .header-recipient:first-child .recipient-avatar{inset-inline-start:var(--cb-edge)!important}
+ & #header-view-toolbar>:is(.message-header-view-button,.cbBtn),& #header-view-toolbar>.cbViewWrap>.cbBtn{min-height:27px!important;box-sizing:border-box;margin-block:0!important}
+ & .cbMeta{display:contents!important}
+ & .cbMeta>.cbAddressBrief{grid-area:3/1/4/-1!important}
+ & .cbTimeline{grid-area:auto/1/auto/-1!important;order:2;margin-block:2px 0;line-height:18px}
+ & #header-view-toolbox{grid-area:auto/1/auto/-1!important;order:1;justify-self:stretch!important;max-width:none!important;width:auto!important;max-inline-size:none!important;border-top:0!important;padding-top:0!important;margin-block:4px 0}
+ & #header-view-toolbar{justify-content:start!important;overflow-x:visible}
+ & #header-view-toolbar>.cbViewWrap{margin-inline-start:auto}
+ @media(min-width:561px){
+  &.message-header-show-recipient-avatar:not([cb-noavatar]):has(#expandedfromBox .recipient-avatar) :is(.cbTimeline,#header-view-toolbox){margin-inline-start:-47px}
+ }
+}
+/* Auto-place the action bar after all native and custom metadata.
+   Expanded recipient rules in header-layout otherwise pin both rows. */
+#messageHeader[cb-reader][cb-modern][cb-side] {
+ &[cb-show-addresses] #header-view-toolbox,&[cb-show-addresses] .cbTimeline{grid-row:auto!important}
+ & #expandedfromBox .header-recipient{display:inline-flex;min-inline-size:0;max-inline-size:100%}
+ & #expandedfromBox .recipient-multi-line{min-inline-size:0}
+ &:has(.message-header-row:not([hidden],#headerSubjectSecurityContainer,#expandedtoRow,#expandedccRow,#expandedbccRow,#expandedreply-toRow)){
+  max-block-size:55vh;overflow-y:auto;scrollbar-width:thin;
+ }
+ & .message-header-row:not(#headerSubjectSecurityContainer,#expandedtoRow,#expandedccRow,#expandedbccRow,#expandedreply-toRow){font-size:13px}
+ & .cbHistory{order:3}
+ & #extraHeadersArea:not(:has(> :not([hidden]))){display:none}
+ & :is(.message-header-row,#extraHeadersArea){overflow-wrap:anywhere;min-inline-size:0}
+}
+/* Keep room for the sender. A single timestamp fits at smaller widths. */
+@media(min-width:600px){
+ #messageHeader[cb-reader][cb-modern][cb-side]:has(.cbTimeline:not([hidden])){
+  @media(min-width:800px){
+   & {grid-template-columns:minmax(0,1fr) fit-content(59%)!important;column-gap:32px!important}
+   & #headerSubjectSecurityContainer{grid-column:1/-1!important}
+   & #expandedfromRow{grid-column:1/2!important}
+   & .cbTimeline{grid-area:2/2/3/3!important;align-self:center!important;margin:0!important}
+  }
+  @media(width < 800px){
+   &:not(:has(.cbSent ~ .cbReceived)){
+    grid-template-columns:minmax(0,1fr) fit-content(53%)!important;column-gap:32px!important;
+    & #headerSubjectSecurityContainer{grid-column:1/-1!important}
+    & #expandedfromRow{grid-column:1/2!important}
+    & .cbTimeline{grid-area:2/2/3/3!important;align-self:center!important;margin:0!important}
+   }
+  }
+ }
+}

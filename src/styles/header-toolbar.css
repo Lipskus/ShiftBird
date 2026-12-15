@@ -1,0 +1,27 @@
+#messageHeader[cb-reader][cb-modern] #header-view-toolbar{flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:thin;justify-content:safe end!important}
+@media(max-width:1119px){#messageHeader[cb-reader][cb-modern] #header-view-toolbar{justify-content:start!important}}
+/* The native toolbar can shrink individual XUL labels even when it reports no overflow. */
+#messageHeader[cb-modern] #header-view-toolbar {
+ & > *, & .toolbarbutton-text, & .toolbarbutton-menubutton-button {flex-shrink:0!important}
+ & .toolbarbutton-text{white-space:nowrap!important}
+}
+#messageHeader[cb-modern][cb-buttons]{
+ &[cb-buttons=trim] #header-view-toolbar :is(#hdrJunkButton,#otherActionsButton) .toolbarbutton-text,
+ &:is([cb-buttons=trim],[cb-buttons=short]) #header-view-toolbar .cbHeaderAction:not(.cbReview) span,
+ &[cb-buttons=pair] #header-view-toolbar .message-header-view-button:not(:is(#hdrReplyButton,#hdrReplyToSenderButton,#hdrForwardButton)) .toolbarbutton-text,
+ &[cb-buttons=pair] #header-view-toolbar .cbHeaderAction:not(.cbReview) span,
+ &[cb-buttons=tiny] #header-view-toolbar .toolbarbutton-text,
+ &:is([cb-buttons=tiny],[cb-buttons=icons]) #header-view-toolbar :is(.cbHeaderAction,.cbViewWrap>.cbBtn)>span{display:none!important}
+ &[cb-buttons=tiny] #header-view-toolbar{flex-wrap:wrap!important}
+ &:is([cb-buttons=tiny],[cb-buttons=pair]) #header-view-toolbar{
+  gap:2px!important;
+  & :is(.message-header-view-button,.toolbarbutton-menubutton-button,.toolbarbutton-menubutton-dropmarker,.cbBtn:not(.cbViewMenu *)){padding-inline:3px!important;margin-inline:0!important}
+ }
+}
+/* Avoid clipped labels during splitter movement, before ResizeObserver runs. */
+@media(max-width:680px){
+ #messageHeader[cb-modern] #header-view-toolbar :is(.toolbarbutton-text,.cbHeaderAction>span,.cbViewWrap>.cbBtn>span){display:none!important}
+}
+#cbBar[cb-replaced],#cbBar>.cbBtn[hidden],#messageHeader #header-view-toolbar [cb-on-main]{display:none!important}
+#cbBar>.cbBtn:disabled{opacity:.45}
+.cbBtn[data-action=fileTo]::after{content:"";border:4px solid transparent;border-top-color:currentColor;margin-top:5px}
