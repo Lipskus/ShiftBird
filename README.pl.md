@@ -7,7 +7,7 @@
 
 ShiftBird przywraca w Thunderbirdzie klasyczny układ poczty z gęstą listą wiadomości. Dopisz prywatną notatkę do maila, wstaw gotową odpowiedź i porównaj duplikaty kontaktów przed zapisaniem ich w książce adresowej.
 
-**[Pobierz ShiftBird 1.0.2 · XPI](https://github.com/Lipskus/ShiftBird/raw/main/downloads/ShiftBird-1.0.2.xpi)** &nbsp; · &nbsp; Wersja 1.0.2 &nbsp; · &nbsp; Thunderbird Desktop 153–162 &nbsp; · &nbsp; [SHA-256](downloads/SHA256SUMS)
+**[Pobierz ShiftBird 1.0.3 · XPI](https://github.com/Lipskus/ShiftBird/raw/main/downloads/ShiftBird-1.0.3.xpi)** &nbsp; · &nbsp; Wersja 1.0.3 &nbsp; · &nbsp; Thunderbird Desktop 153–162 &nbsp; · &nbsp; [SHA-256](downloads/SHA256SUMS)
 
 [![Lista wiadomości i podgląd dolny](docs/images/promo-bottom.png)](docs/images/promo-bottom.png)
 
@@ -61,10 +61,10 @@ Polski · English · Deutsch · Français · Español · Italiano · Português 
 
 ## Instalacja
 
-**Zmiana identyfikatora w 1.0.2** — Thunderbird traktuje `contact@sailman.eu` jako osobny dodatek. Zrób kopię profilu i wyłącz wcześniejszą wersję przed instalacją. Ustawienia, szablony i notatki nie przeniosą się automatycznie. Zachowaj wyłączoną poprzednią wersję do czasu skopiowania potrzebnych danych.
+**Zmiana identyfikatora w 1.0.3** — Thunderbird traktuje `{565b5f33-1ed0-4c2e-95d2-6235940dd277}` jako osobny dodatek. Zrób kopię profilu i wyłącz wcześniejszą wersję przed instalacją. Ustawienia, szablony i notatki nie przeniosą się automatycznie. Zachowaj wyłączoną poprzednią wersję do czasu skopiowania potrzebnych danych.
 
 1. Sprawdź wersję programu w menu **Pomoc → O programie Thunderbird**. Zapisz szkice i wykonaj kopię profilu.
-2. [Pobierz plik XPI](https://github.com/Lipskus/ShiftBird/raw/main/downloads/ShiftBird-1.0.2.xpi) i pozostaw go bez rozpakowywania.
+2. [Pobierz plik XPI](https://github.com/Lipskus/ShiftBird/raw/main/downloads/ShiftBird-1.0.3.xpi) i pozostaw go bez rozpakowywania.
 3. Otwórz **Dodatki i motywy → Rozszerzenia → ⚙ → Zainstaluj dodatek z pliku…** i wskaż pobrany plik.
 4. Przejrzyj [uprawnienia](PRIVACY.md) i potwierdź instalację. W ustawieniach ShiftBird wybierz układ i przyciski paska narzędzi.
 
@@ -74,3 +74,5 @@ Polski · English · Deutsch · Français · Español · Italiano · Português 
 ---
 
 Niezależny dodatek do Thunderbirda · [Licencja MPL 2.0](LICENSE) · [Zgłoś błąd](https://github.com/Lipskus/ShiftBird/issues/new/choose) · [Postaw mi kawę](https://buycoffee.to/lipskus)
+
+Pomoc · contact@sailman.eu

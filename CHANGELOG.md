@@ -1,6 +1,10 @@
 # Changes
 
  
+## 1.0.3
+
+- Switched to a permanent random UUID. Disable earlier builds before installation. Local extension data stays with the previous installation.
+
 ## 1.0.2
 
 - Changed the extension ID to `contact@sailman.eu`. This is a separate installation with independent extension storage. Back up your profile and disable older builds first.

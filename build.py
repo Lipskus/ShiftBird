@@ -7,7 +7,7 @@ root=base/'src'
 manifest=json.loads((root/"manifest.json").read_text(encoding="utf-8"))
 version=manifest["version"]
 assert f'<small>{version}</small>' in (root/'options.html').read_text(encoding='utf-8')
-assert manifest['browser_specific_settings']['gecko']['id']=='contact@sailman.eu'
+assert manifest['browser_specific_settings']['gecko']['id']=='{565b5f33-1ed0-4c2e-95d2-6235940dd277}'
 for size,icon in manifest['icons'].items():
  data=(root/icon).read_bytes()
  assert data.startswith(b'\x89PNG') and all(int.from_bytes(data[i:i+4],'big')==int(size) for i in [16,20])

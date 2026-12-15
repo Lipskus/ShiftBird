@@ -28,7 +28,7 @@ python tests/lifecycle.py 162.0
 python tests/upgrade.py 162.0
 ```
 
-The upgrade check builds a synthetic 1.0.2pre1 fixture with the new ID. BASELINE_XPI may point to a compatible same-ID build. This test does not simulate migration from 1.0.1. It seeds a temporary baseline with sample preferences. The probe modifies a test copy only.
+The upgrade check builds a synthetic 1.0.3pre1 fixture with the new ID. BASELINE_XPI may point to a compatible same-ID build. This test does not simulate migration from 1.0.1 or 1.0.2. It seeds a temporary baseline with sample preferences. The probe modifies a test copy only.
 
 For RC14, the native checks rerun on both versions covered upgrades and conversation HTML privacy. The reader probe, lifecycle and optional header tests were last run for RC13. The probe counts tracked objects rather than process memory.
 

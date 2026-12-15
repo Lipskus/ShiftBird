@@ -64,15 +64,15 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
     data=src.read(name)
     if name=='manifest.json':
      manifest=json.loads(data)
-     assert manifest['browser_specific_settings']['gecko']['id']=='contact@sailman.eu'
+     assert manifest['browser_specific_settings']['gecko']['id']=='{565b5f33-1ed0-4c2e-95d2-6235940dd277}'
      if old==pkg:
-      manifest['version']='1.0.2pre1'
+      manifest['version']='1.0.3pre1'
       data=json.dumps(manifest).encode()
     if name=='background.js':
      data+=b'\nstarted.then(()=>api.storage.local.set({options:{...defaults,lang:"en",actionLayout:"classic",buttons:["get","new","forward","delete"],templateButtonVersion:1},welcomeSeen:true}));'
     out.writestr(name,data)
   for label,path in [('baseline',root/'baseline.xpi'),('current',pkg)]:
-   assert send('Addon:Install',path=str(path),temporary=True)['value']=='contact@sailman.eu'
+   assert send('Addon:Install',path=str(path),temporary=True)['value']=='{565b5f33-1ed0-4c2e-95d2-6235940dd277}'
    time.sleep(3)
    js('w.resizeTo(1660,850);t.switchToTab(t.tabInfo[0])')
    time.sleep(1)
