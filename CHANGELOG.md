@@ -1,6 +1,10 @@
 # Changes
 
  
+## 1.0.2
+
+- Changed the extension ID to `contact@sailman.eu`. This is a separate installation with independent extension storage. Back up your profile and disable older builds first.
+
 ## 1.0.1
 
 - Removed direct innerHTML assignments from settings, contacts, import, dialogs and templates. The UI now rebuilds permitted elements and attributes. Rich text uses a separate allowlist.

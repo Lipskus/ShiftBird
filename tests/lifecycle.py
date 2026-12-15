@@ -52,7 +52,7 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
   assert js("return a.gDBView.rowCount")==count
   def residue():return js('''return [...new Set([d,a.document,a.messageBrowser.contentDocument].flatMap(doc=>[...doc.querySelectorAll("*")].flatMap(e=>[...e.getAttributeNames().filter(n=>n.startsWith("cb-")),...[...e.classList,e.id].filter(k=>/^cb[A-Z]/.test(k)),...[...e.style||[]].filter(n=>n.startsWith("--cb-"))])))].concat(Services.prefs.getChildList("extensions.classicbird.saved."))''')
   def switch(action):
-   js('const {AddonManager}=ChromeUtils.importESModule("resource://gre/modules/AddonManager.sys.mjs");w.cbTestDone=false;AddonManager.getAddonByID("classicbird@sailman.eu").then(addon=>addon.'+action+'()).then(()=>w.cbTestDone=true)')
+   js('const {AddonManager}=ChromeUtils.importESModule("resource://gre/modules/AddonManager.sys.mjs");w.cbTestDone=false;AddonManager.getAddonByID("contact@sailman.eu").then(addon=>addon.'+action+'()).then(()=>w.cbTestDone=true)')
    for _ in range(60):
     if js('return w.cbTestDone'):break
     time.sleep(.2)
@@ -87,7 +87,7 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
    if cycle:js('Services.prefs.setIntPref("mail.openMessageBehavior",2)')
    js('d.querySelector("#cbLayoutPopup [data-layout=window]").doCommand()');time.sleep(.45)
    assert snapshot()[-1]
-   send("Addon:Uninstall",id="classicbird@sailman.eu");time.sleep(1.2)
+   send("Addon:Uninstall",id="contact@sailman.eu");time.sleep(1.2)
    leftovers=residue()
    expected=before.copy()
    if cycle:expected[3]=0;expected[2]=2

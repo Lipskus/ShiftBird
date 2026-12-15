@@ -1,10 +1,10 @@
 # ShiftBird
 
-**[Download ShiftBird 1.0.1 for Thunderbird](https://github.com/Lipskus/ShiftBird/raw/main/downloads/ShiftBird-1.0.1.xpi)** · [SHA-256](downloads/SHA256SUMS) · [Polski](README.pl.md) · [Contributing](CONTRIBUTING.md) · [Buy me a coffee](https://buycoffee.to/lipskus)
+**[Download ShiftBird 1.0.2 for Thunderbird](https://github.com/Lipskus/ShiftBird/raw/main/downloads/ShiftBird-1.0.2.xpi)** · [SHA-256](downloads/SHA256SUMS) · [Polski](README.pl.md) · [Contributing](CONTRIBUTING.md) · [Buy me a coffee](https://buycoffee.to/lipskus)
 
 ShiftBird is a Thunderbird add-on for people who work through long message lists. Choose a table or cards, keep replies near the message and open a conversation without losing your place in the folder.
 
-**1.0.1 · MPL 2.0**  
+**1.0.2 · MPL 2.0**  
 The manifest accepts Thunderbird 153 through 162. Linux checks cover 153.9.0esr and 162.0. Windows testing is still pending.
 
 ![Table view with the reading pane below the message list](docs/images/promo-bottom.png)
@@ -17,7 +17,7 @@ The manifest accepts Thunderbird 153 through 162. Linux checks cover 153.9.0esr 
 2. Open **Add-ons and Themes**, use the gear menu and choose **Install Add-on From File**. Select the XPI and review the permission prompt.
 3. On first run, choose **Cards**, **Table view** or **Keep Thunderbird layout**. You can reopen setup from ShiftBird settings.
 
-For upgrades, install over the existing version. The extension keeps its original ID, `classicbird@sailman.eu`, so Thunderbird can associate the update with the existing profile. ShiftBird uses a privileged Thunderbird Experiment. Read [Security](SECURITY.md) before installing.
+**New extension ID in 1.0.2** — Thunderbird treats `contact@sailman.eu` as a separate installation. Back up your profile and disable older builds before installing. Settings, templates and notes from the previous ID do not transfer automatically. Keep the old extension disabled until you have copied any data you need. ShiftBird uses a privileged Thunderbird Experiment. Read [Security](SECURITY.md) before installing.
 
 ## Choose a workflow
 
@@ -49,4 +49,4 @@ node tests/action-plan.cjs
 python tests/cache.py
 ```
 
-The package is written to `dist/ShiftBird-1.0.1.xpi`. See [Testing](docs/testing.md) for Thunderbird and browser checks. The [license](LICENSE) is Mozilla Public License 2.0.
+The package is written to `dist/ShiftBird-1.0.2.xpi`. See [Testing](docs/testing.md) for Thunderbird and browser checks. The [license](LICENSE) is Mozilla Public License 2.0.

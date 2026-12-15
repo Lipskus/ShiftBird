@@ -7,7 +7,7 @@
 
 ShiftBird przywraca w Thunderbirdzie klasyczny układ poczty z gęstą listą wiadomości. Dopisz prywatną notatkę do maila, wstaw gotową odpowiedź i porównaj duplikaty kontaktów przed zapisaniem ich w książce adresowej.
 
-**[Pobierz ShiftBird 1.0.1 · XPI](https://github.com/Lipskus/ShiftBird/raw/main/downloads/ShiftBird-1.0.1.xpi)** &nbsp; · &nbsp; Wersja 1.0.1 &nbsp; · &nbsp; Thunderbird Desktop 153–162 &nbsp; · &nbsp; [SHA-256](downloads/SHA256SUMS)
+**[Pobierz ShiftBird 1.0.2 · XPI](https://github.com/Lipskus/ShiftBird/raw/main/downloads/ShiftBird-1.0.2.xpi)** &nbsp; · &nbsp; Wersja 1.0.2 &nbsp; · &nbsp; Thunderbird Desktop 153–162 &nbsp; · &nbsp; [SHA-256](downloads/SHA256SUMS)
 
 [![Lista wiadomości i podgląd dolny](docs/images/promo-bottom.png)](docs/images/promo-bottom.png)
 
@@ -61,8 +61,10 @@ Polski · English · Deutsch · Français · Español · Italiano · Português 
 
 ## Instalacja
 
+**Zmiana identyfikatora w 1.0.2** — Thunderbird traktuje `contact@sailman.eu` jako osobny dodatek. Zrób kopię profilu i wyłącz wcześniejszą wersję przed instalacją. Ustawienia, szablony i notatki nie przeniosą się automatycznie. Zachowaj wyłączoną poprzednią wersję do czasu skopiowania potrzebnych danych.
+
 1. Sprawdź wersję programu w menu **Pomoc → O programie Thunderbird**. Zapisz szkice i wykonaj kopię profilu.
-2. [Pobierz plik XPI](https://github.com/Lipskus/ShiftBird/raw/main/downloads/ShiftBird-1.0.1.xpi) i pozostaw go bez rozpakowywania.
+2. [Pobierz plik XPI](https://github.com/Lipskus/ShiftBird/raw/main/downloads/ShiftBird-1.0.2.xpi) i pozostaw go bez rozpakowywania.
 3. Otwórz **Dodatki i motywy → Rozszerzenia → ⚙ → Zainstaluj dodatek z pliku…** i wskaż pobrany plik.
 4. Przejrzyj [uprawnienia](PRIVACY.md) i potwierdź instalację. W ustawieniach ShiftBird wybierz układ i przyciski paska narzędzi.
 

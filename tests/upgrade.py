@@ -1,4 +1,4 @@
-"""Upgrade from the previous test XPI in dist using a disposable Thunderbird profile."""
+"""Test an upgrade from a synthetic same-ID baseline using a disposable Thunderbird profile."""
 from pathlib import Path
 from package_path import xpi
 import tempfile,sys,time,json,base64,socket,subprocess,os
@@ -58,15 +58,21 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
   import zipfile
   pkg=xpi.resolve()
 
-  old=Path(os.environ.get('BASELINE_XPI','dist/ShiftBird-1.0.xpi'))
+  old=Path(os.environ.get('BASELINE_XPI',pkg))
   with zipfile.ZipFile(old) as src,zipfile.ZipFile(root/'baseline.xpi','w') as out:
    for name in src.namelist():
     data=src.read(name)
+    if name=='manifest.json':
+     manifest=json.loads(data)
+     assert manifest['browser_specific_settings']['gecko']['id']=='contact@sailman.eu'
+     if old==pkg:
+      manifest['version']='1.0.2pre1'
+      data=json.dumps(manifest).encode()
     if name=='background.js':
      data+=b'\nstarted.then(()=>api.storage.local.set({options:{...defaults,lang:"en",actionLayout:"classic",buttons:["get","new","forward","delete"],templateButtonVersion:1},welcomeSeen:true}));'
     out.writestr(name,data)
   for label,path in [('baseline',root/'baseline.xpi'),('current',pkg)]:
-   assert send('Addon:Install',path=str(path),temporary=True)['value']=='classicbird@sailman.eu'
+   assert send('Addon:Install',path=str(path),temporary=True)['value']=='contact@sailman.eu'
    time.sleep(3)
    js('w.resizeTo(1660,850);t.switchToTab(t.tabInfo[0])')
    time.sleep(1)
