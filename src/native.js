@@ -876,12 +876,34 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
       if(!Array.from(toolbar.querySelectorAll(".toolbarbutton-text,.cbBtn>span")).some(el=>el.clientWidth&&el.scrollWidth>el.clientWidth+1))break;
      }
     };
-    const resize=new w.ResizeObserver(fitActions);
-    resize.observe(h);
-    resize.observe(toolbar);
-    const changes=new w.MutationObserver(fitActions);
+    // A single selection updates several native buttons and changes header
+    // height. Avoid forcing layout while those DOM mutations are in flight.
+    let fitFrame=null,closed=false;
+    const queueFit=()=>{
+     if(closed||fitFrame!==null)return;
+     fitFrame=w.requestAnimationFrame(()=>{
+      fitFrame=null;
+      if(!closed)fitActions();
+     });
+    };
+    const widths=new WeakMap();
+    const resize=new w.ResizeObserver(entries=>{
+     for(const {target,contentRect:{width,height}} of entries){
+      const size=target===toolbar?width+"/"+height:width;
+      if(widths.get(target)===size)continue;
+      widths.set(target,size);
+      queueFit();
+     }
+    });
+    for(const node of [h,toolbar,toolbar.parentElement])resize.observe(node);
+    const changes=new w.MutationObserver(queueFit);
     changes.observe(toolbar,{childList:true,subtree:true,attributes:true,attributeFilter:["hidden","collapsed","label"]});
-    state.unload.push(()=>{resize.disconnect();changes.disconnect();h.removeAttribute("cb-buttons");});
+    state.listen(w,"resize",queueFit);
+    state.unload.push(()=>{
+     closed=true;resize.disconnect();changes.disconnect();
+     if(fitFrame!==null)w.cancelAnimationFrame(fitFrame);
+     h.removeAttribute("cb-buttons");
+    });
    }
    const control=state.add(button(d,"headerDetails","",()=>show(!expanded)));
    control.classList.add("cbHeaderDetails");

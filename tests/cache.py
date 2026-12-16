@@ -97,3 +97,31 @@ queue();refresh();assert.equal(visited.length,59);
 const prior=next;disposed=true;queue();assert.equal(next,prior);
 console.log("PASS: localized changes, coalescing, invalidation, removed rows and disposal");
 ''')
+
+# Multiple button mutations plus height-only header changes should not
+# repeatedly flush layout. Include a same-width toolbar content change.
+subprocess.run(['node'],check=True,text=True,input='''
+const assert=require("node:assert/strict");
+let next=0,pending=new Map(),reads=0,mutate,resizeCallback;
+const w={
+ requestAnimationFrame(fn){pending.set(++next,fn);return next},
+ cancelAnimationFrame(id){pending.delete(id)},
+ MutationObserver:class{constructor(fn){mutate=fn}observe(){}disconnect(){}},
+ ResizeObserver:class{constructor(fn){resizeCallback=fn}observe(){}disconnect(){}}
+};
+const fitActions=()=>reads++;
+const state={listen(){},unload:[]},h={removeAttribute(){}},toolbar={parentElement:{}};
+function flush(){for(const fn of pending.values())fn();pending.clear()}
+function change(target,width,height){resizeCallback([{target,contentRect:{width,height}}])}
+'''+extract('    let fitFrame=null,closed=false;', '\n   }')+'''
+change(h,900,120);change(toolbar,600,26);
+for(let i=0;i<100;i++)mutate();
+assert.equal(pending.size,1);assert.equal(reads,0);
+flush();assert.equal(reads,1);
+change(h,900,155);flush();assert.equal(reads,1);
+mutate();flush();assert.equal(reads,2);
+change(toolbar,600,52);flush();assert.equal(reads,3);
+change(h,620,155);flush();assert.equal(reads,4);
+mutate();state.unload[0]();mutate();assert.equal(pending.size,0);
+console.log("PASS: header batching, resize, same-width mutations and cleanup");
+''')
