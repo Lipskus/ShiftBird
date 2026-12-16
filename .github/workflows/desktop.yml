@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-15]
+        os: [windows-latest, macos-15-intel]
     env:
       PYTHONUTF8: '1'
     steps:
@@ -29,6 +29,8 @@ jobs:
           python3 build.py
           python3 tests/policy.py
       - name: Desktop profile checks
+        env:
+          SB_RUNNER_TYPE: ${{ runner.environment }}
         shell: bash
         run: python3 qa/desktop.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

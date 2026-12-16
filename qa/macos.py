@@ -9,7 +9,7 @@ import tempfile
 
 @contextmanager
 def isolated(binary):
-    if os.getenv("RUNNER_ENVIRONMENT")!="github-hosted" or os.getenv("RUNNER_OS")!="macOS":
+    if os.getenv("SB_RUNNER_TYPE")!="github-hosted" or os.getenv("RUNNER_OS")!="macOS":
         raise RuntimeError("Only supported on disposable GitHub-hosted macOS")
     def pf(*args,body=None):
         return sp.run(["sudo","-n","/sbin/pfctl",*args],input=body,text=True,check=True,
