@@ -89,8 +89,12 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
    assert js('return t.tabInfo.length')==2,'duplicate settings tab'
    js('while(t.tabInfo.length>1)t.closeTab(t.tabInfo.at(-1))')
   finally:
-   try:send('Marionette:Quit',flags=['eForceQuit']);p.wait(timeout=4)
-   except:p.terminate();p.wait()
+   if "--crash" in sys.argv and expected=="QA-STORED":
+    # Kill only the disposable client after the acknowledged writes.
+    p.kill();p.wait(timeout=10);s.close();time.sleep(1)
+   else:
+    try:send('Marionette:Quit',flags=['eForceQuit']);p.wait(timeout=4)
+    except:p.terminate();p.wait()
 
   for file in root.rglob("*"):
    if file.is_file() and not file.is_symlink() and file.stat().st_size<64000000:

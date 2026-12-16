@@ -60,12 +60,25 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
   pkg=xpi.resolve()
 
   old=Path(os.environ.get('BASELINE_XPI',pkg))
+  if "--historical" in sys.argv:
+   import hashlib
+   version=sys.argv[sys.argv.index("--historical")+1]
+   digest={"1.0.3":"e995c65a753a3965caa5ef41a7da4c58c98782f10f6cc46a12284ae176f850e2",
+           "1.1.4":"0443a45347b15fd34572588160d064e8b7a5072412398a49d98daa32b52a8432",
+           "1.2.0":"53af30c38dfe68d8843acda81a008ef9c50ac826a758bb965af83912f3e23457",
+           "1.2.1":"8d2c1910800c1a438e030c1bd5e7c860da310634774d020606ed130e9132a417"}[version]
+   old=Path("downloads")/f"ShiftBird-{version}.xpi"
+   assert hashlib.sha256(old.read_bytes()).hexdigest()==digest
   with zipfile.ZipFile(old) as src,zipfile.ZipFile(root/'baseline.xpi','w') as out:
    for name in src.namelist():
     data=src.read(name)
     if name=='manifest.json':
      manifest=json.loads(data)
      assert manifest['browser_specific_settings']['gecko']['id']=='{565b5f33-1ed0-4c2e-95d2-6235940dd277}'
+     ceiling=manifest["browser_specific_settings"]["gecko"].get("strict_max_version","0")
+     if int(v.split(".")[0])>int(ceiling.split(".")[0]):
+      manifest["browser_specific_settings"]["gecko"]["strict_max_version"]=v.split(".")[0]+".*"
+      data=json.dumps(manifest).encode()
      if old==pkg:
       manifest['version']='1.0.3pre1'
       data=json.dumps(manifest).encode()
