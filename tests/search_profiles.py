@@ -1,6 +1,6 @@
 """From the project directory run python tests/search_profiles.py 162.0 with Thunderbird unpacked under 162.0/thunderbird/ and the XPI in dist/."""
 from pathlib import Path
-from package_path import xpi, offline
+from package_path import xpi, offline, connect_client
 import tempfile,sys,time,json,base64,socket,subprocess,os
 from email.message import EmailMessage
 from email.policy import SMTP
@@ -35,9 +35,7 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
    f.write(b'From - Mon Dec 14 12:00:00 2026\r\n'+m.as_bytes()+b'\r\n')
  p=subprocess.Popen([os.getenv('SB_BINARY',v+'/thunderbird/thunderbird'),'-headless','-no-remote','-profile',str(root),'--marionette','--remote-allow-system-access'],env=dict(os.environ,MOZ_REMOTE_ALLOW_SYSTEM_ACCESS='1',MOZ_HEADLESS_WIDTH='1920',MOZ_HEADLESS_HEIGHT='1080'),stdout=open(v+'.log','w'),stderr=subprocess.STDOUT)
  try:
-  for _ in range(80):
-   try:s=socket.create_connection(('127.0.0.1',port),timeout=15);break
-   except:time.sleep(.25)
+  s=connect_client(p,port)
   def recv():
    b=b''
    while (x:=s.recv(1))!=b':':
