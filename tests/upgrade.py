@@ -67,7 +67,7 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
            "1.1.4":"0443a45347b15fd34572588160d064e8b7a5072412398a49d98daa32b52a8432",
            "1.2.0":"53af30c38dfe68d8843acda81a008ef9c50ac826a758bb965af83912f3e23457",
            "1.2.1":"8d2c1910800c1a438e030c1bd5e7c860da310634774d020606ed130e9132a417"}[version]
-   old=Path("downloads")/f"ShiftBird-{version}.xpi"
+   old=Path("qa/fixtures" if version.startswith("1.2.") else "downloads")/f"ShiftBird-{version}.xpi"
    assert hashlib.sha256(old.read_bytes()).hexdigest()==digest
   with zipfile.ZipFile(old) as src,zipfile.ZipFile(root/'baseline.xpi','w') as out:
    for name in src.namelist():
