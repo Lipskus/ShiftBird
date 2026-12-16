@@ -58,25 +58,31 @@ if __name__ == "__main__":
     meta = json.loads(META.read_text())
     os.environ.update(SHIFTBIRD_PROBE=str(int(meta["compatibility_probe"])), SB_BINARY=str(binary),
                       MOZ_CRASHREPORTER_DISABLE="1", PYTHONUTF8="1")
-    prefix = [] if win else ["sandbox-exec","-p",'(version 1)(allow default)(deny network-outbound (remote ip "*:*"))(allow network-outbound (remote ip "localhost:*"))']
-    failed = []
-    for case in ("search_profiles","drag","ai_restart"):
-        try:
-            result = sp.run(prefix+[sys.executable,"-u",f"tests/{case}.py",meta["version"]],
-                            timeout=150,stdout=sp.PIPE,stderr=sp.STDOUT)
-            ok = result.returncode == 0
+    if win:
+        from contextlib import nullcontext
+        execution = nullcontext(([],Path.cwd()))
+    else:
+        from macos import isolated
+        execution = isolated(binary)
+    with execution as (prefix,cwd):
+        failed = []
+        for case in ("search_profiles","drag","ai_restart"):
+            try:
+                result = sp.run(prefix+[sys.executable,"-u",f"tests/{case}.py",meta["version"]],
+                                cwd=cwd,timeout=150,stdout=sp.PIPE,stderr=sp.STDOUT)
+                ok = result.returncode == 0
+                if not ok:
+                    print(result.stdout.decode(errors="replace")[-1200:])
+            except sp.TimeoutExpired:
+                ok = False
+            print(case, "PASS" if ok else "FAIL",flush=True)
             if not ok:
-                print(result.stdout.decode(errors="replace")[-1200:])
-        except sp.TimeoutExpired:
-            ok = False
-        print(case, "PASS" if ok else "FAIL",flush=True)
-        if not ok:
-            failed.append(case)
-            for log in Path(".").glob(meta["version"] + "*.log"):
-                lines = log.read_text(errors="replace").splitlines()
-                for line in lines[-22:]:
-                    if not any(x in line.lower() for x in ("synthetic_", "authorization", "password", "secret")):
-                        print(line[:200])
-                log.unlink()
-    if failed:
-        sys.exit(str(failed))
+                failed.append(case)
+                for log in cwd.glob(meta["version"] + "*.log"):
+                    lines = log.read_text(errors="replace").splitlines()
+                    for line in lines[-22:]:
+                        if not any(x in line.lower() for x in ("synthetic_", "authorization", "password", "secret")):
+                            print(line[:200])
+                    if win: log.unlink()
+        if failed:
+            sys.exit(str(failed))
