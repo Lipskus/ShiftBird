@@ -5,6 +5,10 @@ from playwright.sync_api import sync_playwright
 
 root = Path(__file__).resolve().parents[1] / 'src'
 locales = 'pl en de fr es it pt ru uk sv da nb'.split()
+reference = os.getenv("SB_REFERENCE_ROOT")
+if reference:
+    root = Path(reference)
+    locales = ["en","pl"]
 checked = 0
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM'))
@@ -52,9 +56,9 @@ with sync_playwright() as pw:
                     assert 'ShiftBird' in page.title(),page.title()
                     over=page.evaluate("""()=>[...document.querySelectorAll('body,*')].filter(e=>e.id!=='grid'&&e.clientWidth>0&&e.scrollWidth>e.clientWidth+6&&!['INPUT','SELECT','TEXTAREA'].includes(e.tagName)&&getComputedStyle(e).overflowX!='hidden').map(e=>[e.id||e.className||e.tagName,e.scrollWidth-e.clientWidth]).slice(0,5)""")
                     assert not over,(theme,code,view,i,width,over)
-                    if code in ('pl','en') and width==1280 and os.getenv('SHOTS'):page.screenshot(path=f"{os.environ['SHOTS']}/{code}-{theme}{view.replace(chr(47),chr(45))}{i}.png")
+                    if code in ('pl','en') and width==1280 and os.getenv('SHOTS'):page.screenshot(animations='disabled',caret='hide',path=f"{os.environ['SHOTS']}/{code}-{theme}{view.replace(chr(47),chr(45))}{i}.png")
         assert not errors,errors
         print(theme,code,"OK");page.close()
 
-assert checked == 1368, checked
+assert checked == (228 if reference else 1368), checked
 print(checked, "layout combinations checked")

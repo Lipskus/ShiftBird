@@ -5,6 +5,11 @@ import tempfile,sys,time,json,base64,socket,subprocess,os
 from email.message import EmailMessage
 from email.policy import SMTP
 v=sys.argv[1]
+bench="--bench" in sys.argv
+count=int(os.getenv("SB_COUNT","3000")) if bench else 3000
+enabled="--clean" not in sys.argv
+import hashlib,statistics
+digest=hashlib.sha256()
 light='--light' in sys.argv
 port=3161+int("esr" in v)+2*int("--custom" in sys.argv)
 with tempfile.TemporaryDirectory(dir='.') as tmp:
@@ -15,8 +20,11 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
  offline(prefs)
  (root/'user.js').write_text(''.join('user_pref('+json.dumps(k)+','+json.dumps(val)+');\n' for k,val in prefs.items()))
  with (box/'Marina').open('wb') as f:
-  for i in range(3000):
-   f.write((f"From - Mon Dec 14 12:00:00 2026\r\nFrom: Alex <alex{i}@example.test>\r\nTo: Office <office@example.test>\r\nSubject: Booking {i}\r\nMessage-ID: <{i}@example.test>\r\nDate: Mon, 14 Dec 2026 10:00:00 +0100\r\nContent-Type: text/plain\r\n\r\nConfirmation {i}\r\n\r\n").encode())
+  for i in range(count):
+   record=(f"From - Mon Dec 14 12:00:00 2026\r\nFrom: Alex <alex{i}@example.test>\r\nTo: Office <office@example.test>\r\nSubject: Booking {i}\r\nMessage-ID: <{i}@example.test>\r\nDate: Mon, 14 Dec 2026 10:00:00 +0100\r\nContent-Type: text/plain\r\n\r\nConfirmation {i}\r\n\r\n").encode()
+   f.write(record);digest.update(record)
+ if bench:(box/"Peer").write_bytes(record)
+ launch=time.monotonic()
  p=subprocess.Popen([v+'/thunderbird/thunderbird','-headless','-no-remote','-profile',str(root),'--marionette','--remote-allow-system-access'],env=dict(os.environ,MOZ_REMOTE_ALLOW_SYSTEM_ACCESS='1',MOZ_HEADLESS_WIDTH='1920',MOZ_HEADLESS_HEIGHT='1080'),stdout=open(v+'.log','w'),stderr=subprocess.STDOUT)
  try:
   for _ in range(80):
@@ -36,7 +44,7 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
    seq+=1;data=json.dumps([0,seq,cmd,a]).encode();s.sendall(str(len(data)).encode()+b':'+data);r=recv()
    if r[2]:raise Exception(str(r[2])[:330])
    return r[3]
-  print(recv());time.sleep(3)
+  print(recv());ready=time.monotonic()-launch;time.sleep(3)
   send('WebDriver:NewSession',capabilities={'alwaysMatch':{}})
   send('Marionette:SetContext',value='chrome')
   def js(code):
@@ -49,11 +57,17 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
     data=z.read(name)
     if name=="search.html":data=data.replace(b'</body>',b'<script defer src="driver.js"></script></body>')
     dst.writestr(name,data)
-   dst.writestr("driver.js",Path("tests/perf_driver.js").read_bytes())
-  addon=send("Addon:Install",path=str(pkg),temporary=True)["value"]
+   dst.writestr("driver.js",Path("qa/large-search.js").read_text().replace("__COUNT__",str(count)) if bench else Path("tests/perf_driver.js").read_bytes())
+  if enabled:addon=send("Addon:Install",path=str(pkg),temporary=True)["value"]
   time.sleep(2)
   js('t.switchToTab(t.tabInfo[0])');time.sleep(.6)
-  js('a.displayFolder("mailbox://nobody@Local%20Folders/Marina")');time.sleep(4)
+  if bench:
+   sys.path.insert(0,"qa")
+   from workload import measure
+   results=measure(js,p,box,count,enabled,8245,int(os.getenv("SB_ITERATIONS","100")),int(os.getenv("SB_SECONDS","0")))
+   results.update(startup_to_marionette_ms=ready*1000,dataset=digest.hexdigest(),version=v)
+  else:
+   js('a.displayFolder("mailbox://nobody@Local%20Folders/Marina")');time.sleep(4)
   def f7():
    js('w.dispatchEvent(new w.KeyboardEvent("keydown",{key:"F7",bubbles:true,cancelable:true}))')
    time.sleep(.8)
@@ -63,7 +77,14 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
     time.sleep(.15)
    print(titles)
    assert any("QA!PASS" in title for title in titles)
-  f7()
+   if bench:
+    values,_=json.JSONDecoder().raw_decode(next(t for t in titles if "QA!PASS " in t).split("QA!PASS ",1)[1])
+    results["search_samples"]=values
+    results["search_median_ms"]=statistics.median(r[2] for r in values[1:])
+    results["search_p95_ms"]=max(r[2] for r in values[1:])
+  if enabled:f7()
+  if bench:
+   Path(f"report/bench-{count}-{int(enabled)}.json").write_text(json.dumps(results,indent=2))
  finally:
   try:send('Marionette:Quit',flags=['eForceQuit']);p.wait(timeout=4)
   except:p.terminate();p.wait()

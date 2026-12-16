@@ -1,0 +1,62 @@
+name: Native scale and endurance
+on:
+  workflow_dispatch:
+    inputs:
+      soak:
+        type: boolean
+        description: Run the additional two-hour endurance check on 50k messages
+        default: false
+  schedule:
+    - cron: '39 2 1 * *'
+  push:
+    branches: [main]
+    paths: ['qa/workload.py', 'qa/compare.py', 'qa/large-search.js', 'tests/perf.py', '.github/workflows/bench.yml']
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 155
+    strategy:
+      fail-fast: false
+      matrix:
+        size: [1000, 10000, 50000, 100000, 250000]
+    env:
+      SB_COUNT: ${{ matrix.size }}
+      SB_ITERATIONS: '220'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Fetch and verify stable
+        run: |
+          python3 build.py
+          python3 ci/thunderbird.py resolve stable
+          python3 ci/thunderbird.py install
+          python3 ci/thunderbird.py prepare
+      - name: Paired clean and enabled profiles
+        run: |
+          v=$(jq -r .version report/build.json)
+          probe=$(jq -r 'if .compatibility_probe then 1 else 0 end' report/build.json)
+          for mode in --clean --enabled; do
+            timeout 720 bash ci/offline.sh env SB_COUNT="$SB_COUNT" SB_ITERATIONS="$SB_ITERATIONS" SHIFTBIRD_PROBE="$probe" python3 -u tests/perf.py "$v" --bench "$mode"
+          done
+          python3 qa/compare.py "$SB_COUNT" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Two-hour active soak
+        if: matrix.size == 50000 && (inputs.soak || github.event_name == 'schedule')
+        run: |
+          v=$(jq -r .version report/build.json)
+          probe=$(jq -r 'if .compatibility_probe then 1 else 0 end' report/build.json)
+          mv report/bench-50000-1.json report/paired-50000-1.json
+          timeout 7800 bash ci/offline.sh env SB_COUNT=50000 SB_SECONDS=7200 SHIFTBIRD_PROBE="$probe" python3 -u tests/perf.py "$v" --bench
+          mv report/bench-50000-1.json report/soak.json
+      - name: Screen files
+        if: always()
+        id: screen
+        run: python3 qa/artifacts.py report
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always() && steps.screen.outcome == 'success'
+        with:
+          name: performance-${{ matrix.size }}-${{ github.run_attempt }}
+          path: report/
+          retention-days: 30

@@ -1,0 +1,38 @@
+name: Visual regression
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '19 6 * * 1'
+  push:
+    branches: [main]
+    paths: ['src/**','qa/visual.py','tests/responsive.py','.github/workflows/visual.yml']
+permissions:
+  contents: read
+jobs:
+  screenshots:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          path: reference
+          ref: 3c9cb5cd7c2967d0193cbac9f83a6c4b21a6b579
+      - run: |
+          python3 -m venv .venv
+          .venv/bin/pip install playwright==1.62.0 pillow
+          .venv/bin/playwright install chromium --only-shell
+      - run: bash ci/offline.sh "$PWD/.venv/bin/python" qa/visual.py
+      - name: Screen files
+        id: screen
+        if: always()
+        run: python3 qa/artifacts.py report
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always() && steps.screen.outcome == 'success'
+        with:
+          name: image-diffs-${{ github.run_attempt }}
+          path: report/
+          retention-days: 14
