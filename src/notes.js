@@ -19,14 +19,14 @@
   function unregisterNotes(){
    if(registered){registered=false;columns.removeCustomColumn(col);}
   }
-  function editNote(d,h,deleting=false){
+  function editNote(d,h,deleting=false,suggestion=""){
    const key=noteKey(h);
    if(!key||d.querySelector(".cbNoteEditor"))return;
    const before=notes.get(key)||"",dlg=make(d,"dialog","cbNoteEditor");
    const title=tr("Prywatna notatka","Private note");
    dlg.setAttribute("aria-label",title);
    const area=make(d,"textarea"),bar=make(d,"div","cbNoteBar"),info=make(d,"div","cbNoteInfo");
-   area.setAttribute("aria-label",title);area.value=before;area.rows=6;area.maxLength=12000;
+   area.setAttribute("aria-label",title);area.value=[before,suggestion].filter(Boolean).join("\n\n");area.rows=6;area.maxLength=12000;
    area.placeholder=tr("Wpisz notatkę…","Write a note…");
    info.setAttribute("role","status");
    info.textContent=tr("Tylko w tym profilu • Ctrl+Enter zapisuje","Only in this profile • Ctrl+Enter saves");
@@ -105,6 +105,7 @@
    const add=state.add(button(d,"note",tr("Notatka","Note"),edit));
    add.classList.add("cbHeaderAction");
    (state.headerActions||head).append(add);
+   if(o.ai){const ai=state.add(aiButton(d,state,"read",()=>w.gMessage));ai.classList.add("cbHeaderAction");add.after(ai);}
    const toggle=button(d,"toggleNote",tr("Prywatna notatka","Private note"),()=>show(text.hidden));
    const show=open=>{text.hidden=!open;toggle.setAttribute("aria-expanded",String(open));};
    bar.append(toggle,button(d,"editNote",tr("Edytuj","Edit"),edit),button(d,"deleteNote",tr("Usuń","Delete"),()=>{

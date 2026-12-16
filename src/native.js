@@ -84,7 +84,7 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
    return x;
   }
   const layoutPaths={"window": "M3 4H17V9H3ZM3 9V17H8M9 10H21V20H9ZM9 13H21", "bottom": "M2 4H22V20H2ZM8 4V20M8 11H22", "right": "M2 4H22V20H2ZM7 4V20M13 4V20"};
-  const glyphs={
+  const glyphs={ai:["#a585f4","M10 3l2.4 6.6L19 12l-6.6 2.4L10 21l-2.4-6.6L1 12l6.6-2.4ZM19 1v7m-3.5-3.5h7"],
    filterAll:["currentColor","M3 5h18M3 12h18M3 19h18"],
    filterUnread:["currentColor","M3 6h12M21 12v7H3V6l9 7 4-3M22 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0"],
    filterStar:["currentColor","M12 2l3 6.5 7 .9-5.2 5 1.4 7L12 18l-6.2 3.4 1.4-7-5.2-5 7-.9Z"],
@@ -472,7 +472,74 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
     if(controller?.isCommandEnabled(commands[k]))controller.doCommand(commands[k]);
    }
   }
+  /*AI*/
   /*HEADER*/
+  function stampData(msg,sent){
+   let received=NaN,outgoing=false;
+   try{outgoing=!!msg.folder?.isSpecialFolder(Ci.nsMsgFolderFlags.SentMail,true);}catch{}
+   try{received=msg.getUint32Property("dateReceived")*1000;}catch{}
+   const stored=msg.date/1000;
+   // Thunderbird can mirror the message date when no receipt timestamp is known.
+   if(!(received>0)||received===Math.floor(stored/1000)*1000&&(!Number.isFinite(sent)||sent===stored))received=NaN;
+   if(!(sent>0)&&stored>0)sent=stored;
+   return {sent,received,main:!outgoing&&received>0?received:sent>0?sent:received};
+  }
+  function headerStamp(value){
+   if(!Number.isFinite(value)||value<=0)return "";
+   const date=new Date(value),today=new Date();
+   const time=new Intl.DateTimeFormat(o.lang,{hour:"2-digit",minute:"2-digit",hourCycle:"h23",
+    timeZoneName:o.timeZone?"short":undefined}).format(date);
+   if(date.toDateString()===today.toDateString())return time;
+   return new Intl.DateTimeFormat(o.lang,{day:"2-digit",month:"2-digit",year:"numeric"}).format(date)+" "+time;
+  }
+  function dateControl(line,msg,rawSent){
+   const {sent,received,main}=stampData(msg,rawSent);
+   const text=headerStamp(main);
+   if(!text)return false;
+   const d=line.ownerDocument,w=d.defaultView;
+   const showSent=sent>0,showReceived=received>0;
+   const full=new Intl.DateTimeFormat(o.lang,{day:"2-digit",month:"2-digit",year:"numeric"});
+   const clock=new Intl.DateTimeFormat(o.lang,{hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23",timeZoneName:o.timeZone?"short":undefined});
+   const trigger=make(d,"button","cbDay",text),popup=make(d,"div","cbDateInfo");
+   trigger.type="button";trigger.title=new Intl.DateTimeFormat(o.lang,{dateStyle:"long"}).format(main);
+   trigger.setAttribute("aria-haspopup","dialog");trigger.setAttribute("aria-expanded","false");
+   popup.setAttribute("popover","auto");popup.setAttribute("role","dialog");popup.setAttribute("aria-label",trigger.title);
+   const add=(cls,label,value)=>{
+    const row=make(d,"div",cls);
+    row.append(make(d,"span","",label),make(d,"strong","",value));popup.append(row);
+   };
+   const stamp=v=>(full.format(v)+"  ")+clock.format(v);
+   popup.append(make(d,"b","cbDateTitle",trigger.title));
+   add("cbSent",tr("Wysłano","Sent"),showSent?stamp(sent):"—");
+   add("cbReceived",tr("Odebrano","Received"),showReceived?stamp(received):"—");
+   if(showSent&&showReceived&&received>=sent){
+    const sec=Math.floor((received-sent)/1000);
+    add("cbElapsed",tr("Różnica czasu","Time difference"),[Math.floor(sec/86400),Math.floor(sec/3600)%24,Math.floor(sec/60)%60,sec%60].map((n,i)=>n||(!sec&&i===3)?new Intl.NumberFormat(o.lang,{style:"unit",unit:["day","hour","minute","second"][i],unitDisplay:"short"}).format(n):"").filter(Boolean).join(" "));
+   }else add("cbElapsed",tr("Różnica czasu","Time difference"),"—");
+   popup.tabIndex=-1;
+   trigger.popoverTargetElement=popup;
+   trigger.onclick=e=>{
+    e.preventDefault();
+    if(popup.matches(":popover-open")){popup.hidePopover();return;}
+    popup.showPopover();
+    position();
+    popup.focus({preventScroll:true});
+   };
+   function position(){
+    const r=trigger.getBoundingClientRect();
+    popup.style.left=Math.max(4,Math.min(w.innerWidth-popup.offsetWidth-5,r.right-popup.offsetWidth))+"px";
+    const edge=trigger.closest("#messageHeader")?.getBoundingClientRect().bottom||r.bottom;
+    popup.style.top=Math.max(4,Math.min(w.innerHeight-popup.offsetHeight-5,Math.max(edge,r.bottom)+4))+"px";
+   }
+   const resize=new w.ResizeObserver(position);
+   popup.addEventListener("beforetoggle",e=>{
+    trigger.setAttribute("aria-expanded",String(e.newState==="open"));
+    if(e.newState==="open")resize.observe(d.documentElement);
+    else resize.disconnect();
+   });
+   popup.onkeydown=e=>{if(e.key==="Escape"){e.preventDefault();e.stopPropagation();popup.hidePopover();trigger.focus({preventScroll:true});}};
+   line.append(trigger,popup);return true;
+  }
   function setupTimeline(w,state,h){
    const d=w.document;
    const line=state.add(make(d,"div","cbTimeline"));
@@ -491,16 +558,6 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
    }
    readingLayout(w,state,h,meta,line,controls,fields,toggle);
    h.setAttribute("cb-modern","");
-   const locale=o.lang;
-   const date=new Intl.DateTimeFormat(locale,{day:"numeric",month:"long",year:"numeric"});
-   const clock=new Intl.DateTimeFormat(locale,{hour:"2-digit",minute:"2-digit",second:o.timeSeconds?"2-digit":undefined,hourCycle:"h23"});
-   const duration=seconds=>{
-    const format=unit=>new Intl.NumberFormat(locale,{style:"unit",unit,unitDisplay:"short",maximumFractionDigits:0});
-    if(seconds>=86400)return format("day").format(Math.floor(seconds/86400))+" "+format("hour").format(Math.floor(seconds%86400/3600));
-    if(seconds>=3600)return format("hour").format(Math.floor(seconds/3600))+" "+format("minute").format(Math.floor(seconds%3600/60));
-    if(seconds>=60)return format("minute").format(Math.floor(seconds/60))+" "+format("second").format(seconds%60);
-    return format("second").format(seconds);
-   };
    function clear(){
     line.replaceChildren();line.hidden=true;h.removeAttribute("cb-timed");
    }
@@ -510,42 +567,7 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
     if(!msg||!data)return;
     const raw=data.date?.headerValue;
     const sent=raw?Date.parse(raw):NaN;
-    // Use Thunderbird's indexed reception time. Some stores substitute Date
-    // when no trace exists. Suppress that ambiguous duplicate.
-    let received=NaN;
-    try{
-     const s=msg.getUint32Property("dateReceived");
-     if(s>0&&s!==Math.floor(msg.date/1e6)&&s*1000!==sent)received=s*1000;
-    }catch{}
-    const a=o.timeSent&&Number.isFinite(sent),b=o.timeReceived&&Number.isFinite(received);
-    if(!a&&!b){
-     if(Number.isFinite(sent)) {line.append(make(d,"span","cbDay",date.format(sent)));line.hidden=false;h.setAttribute("cb-timed","");}
-     return;
-    }
-    const group=(value,label,cls)=>{
-     const g=make(d,"span","cbMoment "+cls);
-     const t=make(d,"time","",clock.format(value));
-     t.dateTime=new Date(value).toISOString();
-     g.append(make(d,"span","cbPoint"),make(d,"span","",label),t);
-     return g;
-    };
-    line.append(make(d,"span","cbDay",date.format(a?sent:received)));
-    const times=make(d,"span","cbClockGroup");
-    line.append(times);
-    if(a)times.append(group(sent,tr("Wysłano","Sent"),"cbSent"));
-    if(a&&b){
-     const delta=Math.floor((received-sent)/1000);
-     if(o.timeDifference&&delta>=0){
-      const diff=make(d,"span","cbTimeGap",duration(delta));
-      diff.title=tr("Różnica czasu","Time difference");
-      diff.setAttribute("aria-label",diff.title+" "+diff.textContent);
-      times.append(diff);
-     }
-     if(date.format(sent)!==date.format(received))times.append(make(d,"span","cbDay",date.format(received)));
-    }
-    if(b)times.append(group(received,tr("Odebrano","Received"),"cbReceived"));
-    if(o.timeZone)times.append(make(d,"span","cbZone",new Intl.DateTimeFormat(locale,{timeZoneName:"short"}).formatToParts(a?sent:received).find(x=>x.type==="timeZoneName")?.value||""));
-
+    if(!dateControl(line,msg,sent))return;
     line.hidden=false;
     h.setAttribute("cb-timed","");
    }
@@ -1034,9 +1056,100 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
   }
   /*NOTES*/
   /*ATTACHMENTS*/
+  function liveFilter(host,model){
+   const {MailServices}=ChromeUtils.importESModule("resource:///modules/MailServices.sys.mjs");
+   const {DBViewWrapper}=ChromeUtils.importESModule("resource:///modules/DBViewWrapper.sys.mjs");
+   const pane=()=>id(host.document,"tabmail")?.currentAbout3Pane;
+   const flags=Ci.nsMsgFolderFlags;
+   function foldersFor(folder,scope){
+    const folders=new Map();
+    const walk=root=>{
+     for(const f of root.subFolders){
+      if(f.flags&(flags.Virtual|flags.Junk|flags.Trash))continue;
+      if(f.canFileMessages||!(f.flags&flags.ImapNoselect))folders.set(f.URI,f);
+      walk(f);
+     }
+    };
+    for(const server of scope==="account"?[folder.server]:MailServices.accounts.allServers){
+     if(server.hidden||!["imap","pop3","none","ews","exchange"].includes(server.type))continue;
+     try{walk(server.rootFolder);}catch(e){console.warn("ShiftBird folder enumeration",e);}
+    }
+    return [...folders.values()];
+   }
+   let timer,active;
+   const release=()=>{
+    host.clearTimeout(timer);
+    const old=active;active=null;
+    if(!old||old.a.closed)return;
+    const {a,f,folder,view}=old,q=a.quickFilterBar;
+    if(a.gFolder!==folder||a.gViewWrapper!==view)return;
+    const ours=q?.filterer===f&&f.filterValues.text?.text===old.value;
+    if(ours)f.setFilterValue("text",old.before,true);
+    if(old.multi){
+     view.close({leavingFolder:false});
+     a.gViewWrapper=new DBViewWrapper(old.listener);
+     a.gViewWrapper.open(folder);
+     a.threadPaneHeader.onFolderSelected();
+    }
+    if(ours||old.multi){q.reflectFiltererState();q.updateSearch();}
+   };
+   model.reset=()=>{
+    release();model.text="";
+    for(const doc of [host.document,pane()?.document])doc?.querySelectorAll(".cbSearchGroup .cbQuery").forEach(el=>el.value="");
+   };
+   model.preview=()=>{
+    host.clearTimeout(timer);
+    const a=pane(),folder=a?.gFolder,value=model.text.trim(),scope=model.scope;
+    if(!value||!folder||folder.isServer||scope==="selected"){release();return;}
+    timer=host.setTimeout(()=>{
+     if(pane()!==a||a.gFolder!==folder){model.reset();return;}
+     if(!a.gViewWrapper?.search)return;
+     const q=a.quickFilterBar;let f=q?.filterer;
+     if(!f)return;
+     const multi=scope!=="folder";
+     if(active&&(active.f!==f||active.multi!==multi||active.view!==a.gViewWrapper)){release();f=q.filterer;}
+     try{
+      const changed=!active||active.scope!==scope;
+      const folders=multi&&changed?foldersFor(folder,scope):null;
+      if(!active){
+       const listener=a.gViewWrapper.listener;
+       active={a,f,folder,before:f.filterValues.text,view:a.gViewWrapper,listener,multi};
+       if(multi){
+        a.gViewWrapper.close({leavingFolder:false});
+        active.view=a.gViewWrapper=new DBViewWrapper(listener);
+        active.view.openSearchView();
+       }
+      }
+      active.value=value;active.scope=scope;
+      const view=active.view;
+      if(multi)view.beginViewUpdate();
+      try{
+       if(folders)view.searchFolders=folders;
+       f.setFilterValue("text",{text:value,states:{sender:true,recipients:true,subject:true,body:false}},true);
+       q.reflectFiltererState();q.updateSearch();
+      }finally{if(multi)view.endViewUpdate();}
+      if(multi){
+       const label=scope==="all"?tr("Wszystkie skrzynki","All mailboxes"):folder.server.prettyName;
+       a.threadPaneHeader.folderName.textContent=label;
+       a.threadPaneHeader.folderName.title=label;
+      }
+     }catch(e){console.error("ShiftBird live search",e);release();}
+    },200);
+   };
+   model.check=()=>{
+    if(active&&(pane()!==active.a||active.a.gFolder!==active.folder||active.a.quickFilterBar?.filterer?.filterValues.text?.text!==active.value))model.reset();
+    if(active?.multi&&active.a.gViewWrapper===active.view){
+     const a=active.a,header=a.threadPaneHeader,count=a.gDBView?.numMsgsInView;
+     if(Number.isInteger(count)&&a.document.l10n.getAttributes(header.folderCount).args?.count!==count)
+      header.updateMessageCount(count);
+    }
+   };
+   return release;
+  }
   function makeSearch(d,host,model){
      const input=make(d,"input","cbQuery");
      input.placeholder=tr("Szukaj w poczcie…","Search mail…");input.type="search";input.maxLength=256;
+     input.title=tr("Pisanie filtruje wybrany zakres. Enter otwiera wyszukiwanie, F7 otwiera kryteria.","Type to filter the selected scope. Enter opens search, F7 opens criteria.");
      const scope=make(d,"select","cbTabs cbScope");
      scope.title=tr("Zakres wyszukiwania","Search scope");scope.setAttribute("aria-label",scope.title);
      for(const [key,pl,en] of [["account","Bieżąca skrzynka","Current mailbox"],["folder","Bieżący folder","Current folder"],["all","Wszystkie skrzynki","All mailboxes"],["selected","Wybrane skrzynki…","Selected mailboxes…"]]){
@@ -1052,8 +1165,7 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
      const field=make(d,"div","cbSearchGroup");
      field.setAttribute("role","search");input.setAttribute("aria-label",tr("Szukaj w poczcie","Search mail"));
      const go=button(d,"search",tr("Szukaj teraz (Enter)","Search now (Enter)"),()=>search(),true);
-     const advanced=button(d,"advanced",tr("Ustaw filtry przed wyszukaniem (F7)","Set filters before searching (F7)"),openAdvanced,true);
-     advanced.setAttribute("aria-keyshortcuts","F7");
+     go.setAttribute("aria-keyshortcuts","Enter F7");
      const describe=()=>{
       const title=scope.value==="selected"?tr("Wybierz skrzynki (Enter)","Choose mailboxes (Enter)"):
        input.value.trim()?tr("Szukaj teraz (Enter)","Search now (Enter)"):tr("Otwórz wyszukiwarkę (Enter)","Open finder (Enter)");
@@ -1064,11 +1176,15 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
       if(scope.value!==model.scope)scope.value=model.scope;
       describe();
      };
+     input.addEventListener("keydown",e=>{
+      if(e.key==="Escape"&&!e.isComposing){e.preventDefault();input.value="";model.reset();describe();}
+     });
+     input.addEventListener("compositionend",()=>{remember();model.preview();});
      const remember=()=>{model.text=input.value;model.scope=scope.value;describe();};
-     scope.addEventListener("change",remember);input.addEventListener("input",remember);sync();
+     scope.addEventListener("change",()=>{remember();model.preview();if(scope.value==="selected")openAdvanced();});input.addEventListener("input",e=>{remember();if(!e.isComposing)model.preview();});sync();
      const box=make(d,"div","cbSearchBox");
      box.append(scope,input,go);
-     field.append(box,advanced);
+     field.append(box);
      return {field,sync,openAdvanced};
   }
   function positionSearch(w,st,a){
@@ -1438,12 +1554,10 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
      const ab=id(d,"addressBookButton");
      if(ab)state.listen(ab,"click",e=>{if(!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&e.button===0){e.preventDefault();e.stopImmediatePropagation();execute(w,"contacts");}},true);
      state.findModel={text:"",scope:"account"};
+     state.unload.push(liveFilter(w,state.findModel));
      const fallback=state.fallback=makeSearch(d,w,state.findModel);
      if(o.searchPlace==="top"&&id(d,"unifiedToolbarContent")){
       state.titleSearch=true;
-      const box=fallback.field.querySelector(".cbSearchBox");
-      box.insertBefore(box.querySelector("[data-action=search]"),box.querySelector(".cbQuery"));
-      box.append(fallback.field.querySelector("[data-action=advanced]"));
       id(d,"unifiedToolbarContent").before(state.add(fallback.field));
      }else bar.append(fallback.field);
      state.advanced=()=>{fallback.sync();fallback.openAdvanced();};
@@ -1503,7 +1617,7 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
      if(e.key==="Escape"&&!e.defaultPrevented){
       const browser=primary?id(d,"tabmail")?.currentAbout3Pane?.messageBrowser:id(d,"messageBrowser");
       const message=browser?.contentDocument;
-      const popup=message?.querySelector(".cbViewWrap > :popover-open");
+      const popup=message?.querySelector(".cbViewWrap > :popover-open,.cbDateInfo:popover-open");
       if(popup){
        e.preventDefault();e.stopImmediatePropagation();
        popup.hidePopover();
@@ -1544,7 +1658,10 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
     const filters=state.add(make(d,"div","cbStrip"));
     for(const [k,pl,en] of [["clear","Wszystkie","All"],["unread","Nieprzeczytane","Unread"],["starred","Oflagowane","Starred"],["attachment","Z załącznikami","Attachments"]])
      filters.append(button(d,k,tr(pl,en),()=>{
-      const q=w.quickFilterBar,f=q.filterer;f.clear();f.visible=k!=="clear";
+      const live=docs.get(top.document)?.findModel;
+      if(k==="clear")live?.reset();
+      const q=w.quickFilterBar,f=q.filterer,previousText=f.filterValues.text;f.clear();
+      if(k!=="clear"&&live?.text.trim())f.setFilterValue("text",{...previousText,text:live.text.trim(),states:{sender:true,recipients:true,subject:true,body:false}},true);f.visible=k!=="clear";
       for(const key of ["unread","starred","attachment","addrBook"]){
        const v=key===k?true:null;f.setFilterValue(key,v);q.updateFiltersSettings(key,v);
       }
@@ -1685,7 +1802,7 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
      const obs=new w.MutationObserver(sync);obs.observe(command,{attributes:true,attributeFilter:["disabled"]});
      state.unload.push(()=>obs.disconnect());sync();
     }
-    for(const b of [saveDraft,toggle,signature,theme]){
+    for(const b of [saveDraft,toggle,signature,...(o.ai?[aiButton(d,state,"write")]:[]),theme]){
      b.setAttribute("skipintoolbarset","true");b.classList.add("cbComposeAction");bar.append(state.add(b));
     }
     const exit=button(d,"closeTemplates","×",close);
@@ -1863,7 +1980,7 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
     if(a?.document?.readyState==="complete"&&id(a.document,"threadPane")){
      const pane=setupDoc(a.document,"pane");
      syncPane(a.document,pane);pane.syncThreads?.();
-     positionSearch(w,s,a);routeActions(w,s,a);
+     s.findModel?.check?.();positionSearch(w,s,a);routeActions(w,s,a);
      const f=a.quickFilterBar?.filterer?.filterValues||{};
      for(const b of pane.filters.children)pressed(b,b.dataset.action==="clear"?!f.unread&&!f.starred&&!f.attachment:!!f[b.dataset.action]);
      attachMessage(a.messageBrowser);styleSummary(a.multiMessageBrowser?.contentDocument,a);
@@ -1976,6 +2093,7 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
     reading.set(key,{ids,index});owner.updateReader?.(w);
    },
    async show(id){MailUtils.displayMessageInFolderTab(mail(id));},
+   async aiResult(json){const r=JSON.parse(json);aiPanels.get(r.id)?.(r);},
    async finishNote(key,ok){finishNote(key,ok);},
    async finishReply(request,tab){
     const rec=requests.get(request);

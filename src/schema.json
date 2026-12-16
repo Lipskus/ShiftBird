@@ -113,6 +113,17 @@
         "type": "function",
         "parameters": [],
         "async": true
+      },
+      {
+        "name": "aiResult",
+        "type": "function",
+        "parameters": [
+          {
+            "name": "json",
+            "type": "string"
+          }
+        ],
+        "async": true
       }
     ],
     "events": [

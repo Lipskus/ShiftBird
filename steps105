@@ -1,0 +1,46 @@
+def probe(n,text=None,scope=None):
+ setup='const el=d.querySelector(".cbSearchBox .cbQuery"),scope=d.querySelector(".cbScope");'
+ if scope:js(setup+'scope.value='+json.dumps(scope)+';scope.dispatchEvent(new w.Event("change",{bubbles:true}))')
+ if text!=None:js(setup+'el.value='+json.dumps(text)+';el.dispatchEvent(new w.Event("input",{bubbles:true}))')
+ time.sleep(1)
+ result=js(setup+'return [el.value,scope.value,a.gViewWrapper.isSearch,a.gDBView.rowCount,Array.from({length:Math.min(6,a.gDBView.rowCount)},(_,i)=>a.gDBView.getMsgHdrAt(i).subject)]')
+ print(result[:4])
+ assert result[3]==n,result
+assert js('return d.querySelectorAll(".cbSearchGroup button").length')==1
+probe(3,'alipski','folder')
+probe(4,scope='account')
+probe(5,scope='all')
+shot('all'+v)
+assert js('return a.threadPaneHeader.folderCount.textContent.startsWith("5 ")')
+probe(2,'coast.test')
+probe(0,'nobodyxyz')
+probe(5,'ALIPSKI')
+probe(3,scope='folder')
+probe(5,scope='all')
+probe(16,'')
+probe(5,'alipski')
+js('d.querySelector(".cbQuery").dispatchEvent(new w.KeyboardEvent("keydown",{key:"Escape",bubbles:true,cancelable:true}))')
+time.sleep(.7)
+assert js('return !a.gViewWrapper.isSearch && a.gDBView.rowCount===16')
+probe(5,'alipski')
+
+js('const el=d.querySelector(".cbSearchBox .cbQuery");el.dispatchEvent(new w.KeyboardEvent("keydown",{key:"Enter",bubbles:true,cancelable:true}))')
+time.sleep(2)
+def result():
+ return js('''return [...Services.wm.getEnumerator(null)].map(x=>[x.location.href,...[...x.document.querySelectorAll("browser")].map(b=>[b.currentURI?.spec?.split("/").pop(),b.contentDocument?.querySelector(".rule input")?.value,b.contentDocument?.querySelector("#count")?.textContent,b.contentDocument?.querySelector("#status")?.textContent])])''')
+assert "search.html" in str(result())
+js('Services.wm.getMostRecentWindow("mail:3pane").focus(); for(const win of Services.wm.getEnumerator(null))if(win.location.href.includes("extensionPopup"))win.close()')
+time.sleep(.6)
+js('d.querySelector(".cbSearchBox [data-action=search]").click()')
+time.sleep(1)
+assert "search.html" in str(result())
+js('Services.wm.getMostRecentWindow("mail:3pane").focus(); for(const win of Services.wm.getEnumerator(null))if(win.location.href.includes("extensionPopup"))win.close()')
+time.sleep(.6)
+
+js('w.dispatchEvent(new w.KeyboardEvent("keydown",{key:"F7",bubbles:true,cancelable:true}))')
+time.sleep(1)
+assert "search.html" in str(result())
+js('Services.wm.getMostRecentWindow("mail:3pane").focus(); for(const win of Services.wm.getEnumerator(null))if(win.location.href.includes("extensionPopup"))win.close()')
+time.sleep(.6)
+
+print("PASS: live scope, reset, Enter, click, F7")

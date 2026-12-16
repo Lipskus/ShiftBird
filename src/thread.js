@@ -11,9 +11,8 @@
    state.unload.push(()=>Services.prefs.removeObserver(panePref,syncSide));
    const controls=state.add(box("cbThreadControls"));
    id(d,"headingWrapper").append(controls);
-   const fullDay=new Intl.DateTimeFormat(o.lang,{day:"numeric",month:"long",year:"numeric"});
-   const day=new Intl.DateTimeFormat(o.lang,{dateStyle:"short"});
-   const clock=new Intl.DateTimeFormat(o.lang,{hour:"2-digit",minute:"2-digit",second:o.timeSeconds?"2-digit":undefined,hourCycle:"h23",timeZoneName:o.timeZone?"short":undefined});
+
+   const clock=new Intl.DateTimeFormat(o.lang,{hour:"2-digit",minute:"2-digit",hourCycle:"h23",timeZoneName:o.timeZone?"short":undefined});
    const {MsgHdrToMimeMessage}=ChromeUtils.importESModule("resource:///modules/gloda/MimeMessage.sys.mjs");
    const {AttachmentInfo}=ChromeUtils.importESModule("resource:///modules/AttachmentInfo.sys.mjs");
    let entries=[],first=null;
@@ -68,22 +67,10 @@
      refresh();
     }
     showRecipients();
-    const short=box("cbWhen",day.format(sent)+" · "+clock.format(sent));
-    const time=box("cbTimes"),received=h.getUint32Property("dateReceived")*1000;
-    const valid=o.timeReceived&&received>0&&received!==Math.floor(sent/1000)*1000;
-    time.append(make(d,"span","cbDay",fullDay.format(!o.timeSent&&valid?received:sent)));
-    const times=make(d,"span","cbClockGroup");
-    if(o.timeSent||valid)time.append(times);
-    const stamp=(cls,label,value)=>{
-     const item=make(d,"span",cls),t=make(d,"time","",clock.format(value));
-     t.dateTime=new Date(value).toISOString();
-     item.append(make(d,"span","",label),t);times.append(item);
-    };
-    if(o.timeSent)stamp("cbStamp",tr("Wysłano","Sent"),sent);
-    if(valid){
-     if(o.timeSent&&o.timeDifference&&received>=sent)times.append(box("cbDelta",Math.floor((received-sent)/1000)+" s"));
-     stamp("cbStamp cbArrival",tr("Odebrano","Received")+(o.timeSent&&day.format(received)!==day.format(sent)?" "+day.format(received):""),received);
-    }
+    const short=box("cbWhen");
+    dateControl(short,h,sent);
+    const time=box("cbTimes");
+    dateControl(time,h,sent);
     const grid=box("cbThreadGrid"),side=box("cbThreadSide"),text=box("cbLetterText"),files=box("cbThreadFiles"),note=box("cbThreadNote"),tools=box("cbLetterTools");
     side.append(box("cbThreadCaption",tr("Notatka i załączniki","Note and attachments")),note,files);grid.append(side,text);
     const open=()=>openOne(h);
@@ -96,11 +83,15 @@
      const letters=name.split(/\s+/).slice(0,2).map(p=>p.charAt(0)).join("").toUpperCase();
      const avatar=box("cbInitials",letters);
      avatar.style.background=["#285d91","#266454","#714573","#755031"][[...sender].reduce((n,c)=>n+c.charCodeAt(0),0)%4];
-     head.append(avatar);
+     const face=box("cbFlagFace");
+     face.append(avatar,flag);
+     head.append(face);
     }
-    head.append(identity,short,flag,chevron);
+    head.append(identity,short);
+    if(!o.threadAvatar)head.append(flag);
+    head.append(chevron);
 
-    head.onclick=e=>{if(!e.target.closest("button,details,.cbAddressList")&&w.getSelection().isCollapsed)toggle(panel.hidden);};
+    head.onclick=e=>{if(!e.target.closest("button,details,.cbAddressList,.cbDateInfo")&&w.getSelection().isCollapsed)toggle(panel.hidden);};
     const editor=(mode,input)=>{
      if(!root.isConnected)return;
      const target=ext.messageManager.convert(h),request=++serial;
@@ -153,7 +144,7 @@
      delete:()=>btn("delete",tr("Usuń","Delete"),()=>single("delete")),
      note:()=>btn("note",tr("Notatka","Note"),()=>editNote(d,h))
     };
-    tools.append(...o.actionPlan.thread.map(key=>cardActions[key]()),viewMenu(d,[switchFormat,btn("tabs",tr("Otwórz oryginał","Open original"),open),light,compact,
+    tools.append(...o.actionPlan.thread.map(key=>cardActions[key]()),...(o.ai?[aiButton(d,state,"thread",()=>h,()=>entries.map(e=>e.h))]:[]),viewMenu(d,[switchFormat,btn("tabs",tr("Otwórz oryginał","Open original"),open),light,compact,
      btn("settings",tr("Ustawienia nagłówka","Header settings"),()=>emit({kind:"settings",section:"timeline"}))],box=>messageInfo(d,box,h,groups,null)));
 
     panel.append(grid);
@@ -216,7 +207,7 @@
      try{MsgHdrToMimeMessage(h,null,display,true,{partsOnDemand:true});}catch{fallback();}
     }
     toggle(false);
-    return {root,toggle,sync,refreshNote,sent};
+    return {root,toggle,sync,refreshNote,sent,h};
    }
    controls.append(btn("expand",tr("Rozwiń wszystkie","Expand all"),()=>entries.forEach(c=>c.toggle(true))),btn("collapse",tr("Zwiń wszystkie","Collapse all"),()=>entries.forEach(c=>c.toggle(false))));
    function clear(){

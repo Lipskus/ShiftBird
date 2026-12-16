@@ -184,7 +184,13 @@ async function search(){
    const collect=q.and&&n<queries.length-1,ids=collect?new Set():null;
    const label=tr("Warunek ","Condition ")+(n+1)+"/"+queries.length+"  ·  ";
    status(label+tr("Wyszukiwanie…","Searching…"));
-   task.list=await api.messages.query({...base,...condition});
+   // Thunderbird treats bare names as display names and full addresses as exact matches.
+   // Match decoded headers in batches. Full-text also needs the native body search.
+   const [field,term]=Object.entries(condition)[0]||[];
+   const needle=term?.toLowerCase();
+   const headers=["author","recipients","fullText"].includes(field);
+   for(const scan of field==="fullText"?[true,false]:[headers]){
+   task.list=await api.messages.query(scan?base:{...base,...condition});
    if(run!==task){abort(task.list);return;}
    while(task.list){
     const part=await api.messages.continueList(task.list);
@@ -193,6 +199,13 @@ async function search(){
     const before=rows.length;
     for(const h of part.messages){
      if(prior&&!prior.has(h.id))continue;
+     if(scan){
+      const values=[];
+      if(field!=="recipients")values.push(h.author);
+      if(field!=="author")values.push(...h.recipients||[],...h.ccList||[],...h.bccList||[]);
+      if(field==="fullText")values.push(h.subject);
+      if(!values.some(v=>v&&v.toLowerCase().includes(needle)))continue;
+     }
      if(collect){ids.add(h.id);continue;}
      if(seen.has(h.id))continue;
      seen.add(h.id);
@@ -205,6 +218,7 @@ async function search(){
      if(before<(page+1)*PAGE)paint();else counters();
     }
     status(label+(collect?ids.size:rows.length));
+   }
    }
    if(collect){prior=ids;if(!prior.size)break;}
   }

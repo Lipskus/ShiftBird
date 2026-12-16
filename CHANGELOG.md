@@ -1,6 +1,61 @@
 # Changes
 
+## 1.1.4
+
+- Remove the spreadsheet date and copy button from message and conversation date details. Keep sent time, received time and elapsed time. Escape returns focus to the timestamp.
+
+## 1.1.3
+
+- Render pending tasks as a concise list. Omit unsupported owners and deadlines and handle empty results separately.
+- Label optional instructions in message and conversation analysis. Refine prompts for replies, summaries and notes.
+- Preserve common numeric dates next to times while masking phone numbers.
+- Keep the S/MIME indicator next to the subject in the bottom pane.
+
+## 1.1.2
+
+- Keep instructions, settings and editable results in one assistant panel for composing and reading.
+- Generate immediately by default. Show data for AI previews the exact JSON inline. Changes discard the prepared request.
+- To require a preview after upgrading, enable Preview request before sending in AI privacy settings.
+
+## 1.1.1
+
+- Restore clickable message dates in both panes, reader windows and conversation cards. Keep seconds in details only. Include compact date copying and explicit missing values.
+- Match the settings preview to the selected date placement, time zone and action bar. Disable unavailable prompt actions.
+- Exercise timestamp activation and AI settings layouts in regression tests.
+
+## 1.1.0
+
+- Add an optional AI panel for reading, conversations and composition with a user-selected OpenAI-compatible provider.
+- Preview outbound data, stream and cancel requests, prepare replies and notes, or edit selected text.
+- Save and exchange custom prompts. Use session-only API credentials. Review the additional optional host permissions in PRIVACY.md.
+
+## 1.0.8
+
+- Place the message star on the sender avatar. Keep it accessible when avatars are hidden.
+- Align actions with the subject and the inline date with the sender in the wide bottom pane.
+
+## 1.0.7
+
+- Align the timestamp with the recipients in standalone windows, including windows narrower than 1120 CSS pixels. Keep the explicit below setting.
+- Remove seconds and the seconds preference, including for upgraded profiles.
+
+## 1.0.6
+
+- Show a plain timestamp across reading panes, reader windows and conversation headers. Remove the date popup and copy control. Seconds are optional.
+
+## 1.0.5
+
+- Preview matches across the current folder, current mailbox or all mailboxes as you type or switch scopes.
+- Show the result count for multi-folder searches. Keep one search button, Enter for full search and F7 for criteria.
+
  
+## 1.0.4
+
+- Filter the current folder while typing. Press Enter or click the right-hand magnifier for a search across the selected scope.
+- Match names and address fragments across domains, including recipient headers.
+- Move the star to the right, give the subject more room and show a compact date button with copyable DDMMYYYY details.
+- Keep the extension ID from 1.0.3.
+
 ## 1.0.3
 
 - Switched to a permanent random UUID. Disable earlier builds before installation. Local extension data stays with the previous installation.

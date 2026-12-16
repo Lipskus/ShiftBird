@@ -22,12 +22,13 @@ for sheet in sorted((root/'styles').glob('*.css')):
 assert '/* include ' not in css and css.count('{')==css.count('}')
 tmp=pkg.with_suffix('.tmp')
 with ZipFile(tmp,'w') as z:
- for f in sorted(root.iterdir()):
+ for f in sorted([*root.iterdir(), *[p for p in (root/"ai").iterdir() if p.name!="native.js"]]):
   if f.name in ('native.css','attachments.js','notes.js','thread.js','threadContent.js','header.js') or f.suffix not in ('.js','.json','.html','.css','.svg','.png'):continue
   data=f.read_bytes()
   if f.name=='native.js':
    assert data.count(b'/*CSS*/""')==data.count(b"/*ATTACHMENTS*/")==1
    data=data.replace(b'/*CSS*/""',json.dumps(css).encode())
+   data=data.replace(b"/*AI*/",(root/"ai/native.js").read_bytes())
    data=data.replace(b"/*HEADER*/",(root/"header.js").read_bytes())
    data=data.replace(b"/*THREAD*/",(root/"thread.js").read_bytes())
    data=data.replace(b"/*CONTENT*/",(root/"threadContent.js").read_bytes())
@@ -39,7 +40,7 @@ with ZipFile(tmp,'w') as z:
    assert not re.search(rb'\.(?:innerHTML|outerHTML)\s*\+?=(?!=)|\.insertAdjacentHTML\s*\(',data), f.name
    subprocess.run(['node','--check'],input=data,check=True)
   if f.suffix=='.json':json.loads(data)
-  info=ZipInfo(f.name,(2026,12,14,0,0,0))
+  info=ZipInfo(f.relative_to(root).as_posix(),(2026,12,14,0,0,0))
   info.create_system=3
   info.external_attr=0o100644<<16
   z.writestr(info,data,compress_type=ZIP_DEFLATED)

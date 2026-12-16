@@ -4,11 +4,21 @@
 
 ## Reading and replying
 
+The star on the avatar marks the message. In the reader it moves before the subject if the avatar is hidden. In a wide bottom pane, actions align with the subject and the inline timestamp aligns with the sender.
+
+Today's messages show the time only. Other days show the full local date and time. Incoming mail uses the indexed reception time when available. Sent mail uses the sent time. Activate the timestamp to see local sent and received times with seconds and the elapsed time. Missing or indistinguishable reception data is shown as a dash. No duration is inferred for negative intervals. This is not a delivery confirmation for outgoing messages.
+
 Choose the bottom pane for a wide message, the right pane to keep more rows visible, or a separate reader window. Under **Reading messages**, use automatic header buttons to let labels collapse into icons as the available width shrinks.
 
 Expand a recipient group to see the addresses available in the message. A distinct Reply-To address appears with the expanded group. Bcc is available only when the message contains it. In the right pane, extra fields such as List-ID appear above the actions. A long header scrolls to leave room for the message.
 
 Open **View** for message details. Escape dismisses the active details panel or View menu. In quick reply, Ctrl+Enter or Command+Enter opens the editor for review. Send from the editor.
+
+![Message timing in the bottom pane](images/timing.png)
+
+## Assistant
+
+Open [AI settings](assistant.md#english-setup) to configure an optional provider. Review the [privacy notes](../PRIVACY.md) before sharing any content.
 
 ## Toolbar
 
@@ -25,6 +35,8 @@ Choose a conversation style, toggle avatars and thread lines, and decide whether
 ![Thread controls and timeline preview](images/conversations.png)
 
 ## Search
+
+Typing in the title bar filters the current folder, current mailbox or all mailboxes by sender, recipient and subject. Changing scope reruns the preview. Mailbox searches use locally available headers and skip trash, junk and virtual folders. Choose selected mailboxes to open the advanced picker. Escape clears this preview. Press Enter or click the magnifier for a full search in the selected scope.
 
 Press F7, select folders, then choose a field and enter a term. Add a second condition and select **All (AND)** or **Any (OR)**. Use **Save criteria** to reuse the search. Enter opens a selected result. If you remove a condition, focus moves to a remaining input.
 

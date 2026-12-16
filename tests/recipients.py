@@ -80,10 +80,10 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
   def checkdate(side=False):
    if side:
     assert m('''const rect=s=>q(s).getBoundingClientRect(),r=rect(".cbTimeline"),f=rect("#expandedfromRow"),bar=rect("#header-view-toolbar");
-     const inline=b.innerWidth>=(q(".cbSent")&&q(".cbReceived")?800:600);
+     const inline=b.innerWidth>=600;
      return h.hasAttribute("cb-side")&&(inline?Math.abs(f.top+f.bottom-r.top-r.bottom)<2&&r.left>=f.right&&r.bottom<=bar.top:r.top>=bar.bottom-1)''')
     return
-   assert m('return q(".cbDay").getBoundingClientRect().top>=q("#header-view-toolbar").getBoundingClientRect().bottom-1 && q(".cbDay").textContent.includes("grudnia")')
+   assert m('return q(".cbDay").getBoundingClientRect().top>=q("#header-view-toolbar").getBoundingClientRect().bottom-1 && q(".cbDay").textContent.includes("14.12.2026")')
   checkdate()
   pos=lambda:m('return q(".cbDay").getBoundingClientRect().top')
   before=pos()
@@ -102,11 +102,11 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
     assert m('return ![...q("#header-view-toolbar").querySelectorAll(".toolbarbutton-text,.cbHeaderAction>span,.cbViewWrap>.cbBtn>span")].some(el=>el.getBoundingClientRect().width)')
    if width==930:assert result[1]=="full"
    edges=m('''const rect=s=>q(s).getBoundingClientRect(),bar=rect("#header-view-toolbar"),row=rect(".cbTimeline");
-    return [getComputedStyle(q("#header-view-toolbox")).borderTopWidth,rect(".cbDay").bottom<=rect(".cbClockGroup").top?rect(".cbDay").right-row.right:rect(".cbClockGroup").left-rect(".cbDay").right-18,rect(".cbViewWrap").right-rect(".cbClockGroup").right,row.top-bar.bottom,bar.left+bar.right-b.innerWidth]''')
+    return [getComputedStyle(q("#header-view-toolbox")).borderTopWidth,rect(".cbDay").right-row.right,rect(".cbViewWrap").right-rect(".cbDay").right,row.top-bar.bottom,bar.left+bar.right-b.innerWidth]''')
    print("alignment",width,edges)
-   assert edges[0]=="0px" and max(map(abs,[edges[1],edges[2],edges[4]]))<=1 and (edges[3]<0 if width>=800 else 0<=edges[3]<=8)
+   assert edges[0]=="0px" and max(map(abs,[edges[1],edges[2],edges[4]]))<=1 and (edges[3]<0 if width>=600 else 0<=edges[3]<=8)
    shot("side"+str(width))
-   assert m('const row=q(".cbTimeline");return row.scrollWidth<=row.clientWidth+1&&Math.abs(q(".cbSent").getBoundingClientRect().top-q(".cbReceived").getBoundingClientRect().top)<2')
+   assert m('return q(".cbTimeline").scrollWidth<=q(".cbTimeline").clientWidth+1&&q(".cbSent")&&!q(".cbSent").clientWidth&&!!q(".cbDay").clientWidth&&!!q(".cbReceived")')
    assert result[2]>=result[3]-1 and not result[4] and result[5]<=result[0]+1
   js('a.paneLayout.messagePaneSplitter.width=780;a.threadTree.selectedIndex=4');time.sleep(.6)
   assert m('return q(".cbAddressBrief").children.length===1 && !q(".cbAddressBrief").textContent.includes("Adresy")')
@@ -116,7 +116,7 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
   for width in (599,600):
    js(f'a.paneLayout.messagePaneSplitter.width={width}');time.sleep(.4)
    checkdate(True);shot('single'+str(width))
-  assert m('return !!q(".cbSent")&&!q(".cbReceived")&&Math.abs(q(".cbTimeline").getBoundingClientRect().right-q(".cbSent").getBoundingClientRect().right)<1&&Math.abs(q(".cbSent").getBoundingClientRect().left-q(".cbDay").getBoundingClientRect().right-18)<1')
+  assert m('return q(".cbTimeline").scrollWidth<=q(".cbTimeline").clientWidth+1&&q(".cbSent")&&!q(".cbSent").clientWidth&&!!q(".cbDay").clientWidth&&q(".cbReceived strong").textContent==="—"')
   js('a.paneLayout.messagePaneSplitter.width=780');time.sleep(.45)
   checkdate(True);shot('rone');assert m('return !!q(".cbSingle")&&!q("[data-group=to]")')
   js('a.threadTree.selectedIndex=5');time.sleep(.6)
@@ -155,7 +155,7 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
    assert conv('return z.querySelector(".cbTimes").getBoundingClientRect().top>=bar.getBoundingClientRect().bottom-1')
    assert conv('return bar.clientWidth>680||![...bar.querySelectorAll(":scope>.cbBtn>span,:scope>.cbViewWrap>.cbBtn>span")].some(el=>el.getBoundingClientRect().width)')
    shot('bar'+str(width))
-   assert conv('const day=z.querySelector(".cbDay").getBoundingClientRect(),times=z.querySelector(".cbClockGroup").getBoundingClientRect();return Math.abs(day.bottom<=times.top?day.right-times.right:times.left-day.right-18)<1')
+   assert conv('return z.querySelector(".cbTimes .cbDay").clientWidth>0&&!z.querySelector(".cbDateInfo").clientWidth')
    assert conv('return bar.clientWidth>0&&bar.scrollWidth<=bar.clientWidth+1&&!bar.querySelector(":scope>[data-action=tabs]")&&!!menu.querySelector("[data-action=tabs]")&&!z.querySelector("[data-group=reply-to]")')
    if width==730:
     conv('z.querySelector("[data-group=cc]").click();z.querySelector("[data-group=to]").click()');shot('barclosed')

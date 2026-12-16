@@ -7,7 +7,7 @@
  }
 }
 /* Keep the native security control next to the subject in bottom preview. */
-#messageHeader[cb-reader][cb-modern]:not([cb-side]) #headerSubjectSecurityContainer:has(#cryptoBox:not([hidden])) {
- & #expandedsubjectRow {flex:0 1 auto;min-width:0}
- & #expandedButtonsBox {flex:none;align-self:center;margin-inline-start:6px}
+#messageHeader[cb-reader][cb-modern]:not([cb-side]):not([cb-actions=reader]) #headerSubjectSecurityContainer:has(#cryptoBox:not([hidden])) {
+ & #expandedsubjectRow {flex:0 1 auto!important;min-width:0}
+ & #expandedButtonsBox {flex:none!important;align-self:center;margin-inline-start:6px!important}
 }

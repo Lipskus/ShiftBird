@@ -61,3 +61,34 @@ python tests/signature.py 162.0 --dialogs --light
 The two dialog runs capture the rule list and rule editor. The signature test switches the editing surface between dark and light while checking the surrounding window and HTML. The release checks also covered the default action layout, editor and upgrade on 153.9.0esr.
 
 The browser checks use a synthetic folder for keyboard reordering. They verify focus and saved options with a stubbed column service. They do not measure screen reader behavior or replace testing in a real Windows profile.
+
+
+## 1.0.4 checks
+
+Run from the root with PYTHONPATH=tests and Thunderbird unpacked as described above. Run python native104.py 162.0 smart for the six header cases and python find104.py 153.9.0esr smart for address filtering. Both use a disposable profile with synthetic mail and write PNG screenshots to the working directory. Run BASELINE_XPI=/path/to/ShiftBird-1.0.3.xpi python tests/upgrade.py 162.0 to check retention of sample settings.
+
+## 1.0.5 checks
+
+Run PYTHONPATH=tests python native105.py 162.0 smart and repeat with 153.9.0esr. Two disposable accounts include an extra nested folder and matches across domains. The script checks scope switching, no results, clearing, Escape and the single search button. It opens and closes the search window separately via Enter, click and F7.
+
+## 1.0.6 checks
+
+Run PYTHONPATH=tests python native106.py 162.0 smart and repeat with 153.9.0esr (Polish, Central European time). The fixture uses a current Received timestamp and historical sent dates.
+
+## 1.0.7 checks
+
+Set SECONDS_BASELINE to the path of the 1.0.6 XPI when running the 1.0.6 checks above. The harness injects a saved preference for seconds into the disposable baseline, verifies seconds are visible and upgrades to the unmodified current XPI. It also checks recipient and date alignment after resizing the reader through seven resize requests (the host may enforce a minimum width).
+
+## 1.0.8 checks
+
+Run PYTHONPATH=tests python native106.py 162.0 smart and repeat with 153.9.0esr. The steps108 fixture checks native flag toggling, avatar alignment, narrow and avatar-free headers, resizing and conversation flags.
+
+## 1.1.0 checks
+
+From the project directory build with `python build.py`. Use `node tests/ai.cjs` for masking, token estimate rejection, error codes, cancellation, timeout, and response format. Run `PYTHONPATH=tests python ai-run.py 153.9.0esr smart` or `AI_EN=1 PYTHONPATH=tests python ai-run.py 162.0 smart`. These use disposable profiles, a temporary extension install and a local simulation of GET /models and streaming POST /chat/completions. The fixture accepts the temporary profile’s localhost permission prompt. It disables remote extension pages for Marionette access, which may cause a browser global warning on the initial welcome page. The AI settings page is opened directly by the harness. Run normal installation checks with default process settings separately. All sample email and generated responses are synthetic. No external model or account is required. The tests do not establish output quality, real provider compatibility or Windows UI behavior.
+
+## 1.1.1 checks
+
+Run `python tests/date_ui.py 162.0 smart` and repeat with 153.9.0esr on a Polish installation. The date popup must contain only the date title and three time rows. The fixture checks hit targets, second-free compact formatting, date details, a five-second interval, missing Received, focus after Escape, the star and the conversation cards. The old steps106 and steps108 entry points now run this regression suite.
+
+Use `python tests/responsive.py` with Playwright and CHROMIUM set to the Chromium executable. The layout matrix includes all three AI settings tabs. Run `python tests/languages.py` for preview changes and empty prompt controls. Test data are synthetic.

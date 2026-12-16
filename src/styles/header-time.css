@@ -1,30 +1,69 @@
-/* The divider sits in the gap and disappears past the inline edge on wrap. */
-#messageHeader[cb-reader][cb-modern] .cbTimeline,
-:root[cb-thread] .cbOpen .cbTimes{
- justify-content:end!important;column-gap:18px!important;row-gap:3px;
- overflow:clip;font-variant-numeric:tabular-nums;
- & >.cbDay{
-  margin:0;padding:0;border:0;white-space:nowrap;position:relative;
-  color:color-mix(in srgb,var(--cb-ink) 76%,var(--cb-panel));
+#messageHeader[cb-reader][cb-modern] .cbTimeline,:root[cb-thread] .cbOpen .cbTimes{
+ justify-content:end!important;min-width:0;font-variant-numeric:tabular-nums;
+}
+:is(.cbTimeline,.cbTimes,.cbWhen) button.cbDay{
+ appearance:none;display:inline-block;cursor:pointer;background:transparent!important;color:var(--cb-ink)!important;
+ font:400 12px/20px system-ui!important;font-variant-numeric:tabular-nums;white-space:nowrap;min-width:0!important;min-height:0!important;
+ border:0!important;margin:0!important;padding:0!important;box-shadow:none!important;border-radius:4px;
+ &:hover,&[aria-expanded=true]{background:color-mix(in srgb,var(--cb-blue) 18%,transparent)!important}
+ &:focus-visible{outline:2px solid var(--cb-blue);outline-offset:1px}
+}
+.cbDateInfo[popover]{
+ position:fixed;inset:auto;margin:0;box-sizing:border-box;width:min(312px,calc(100vw - 10px));max-height:calc(100vh - 10px);
+ border:1px solid var(--cb-line);border-radius:9px;padding:12px 14px;background:var(--cb-panel);color:var(--cb-ink);
+ font:13px/1.45 system-ui;font-variant-numeric:tabular-nums;box-shadow:0 7px 22px #0003;overflow:auto;text-align:start;
+ & .cbDateTitle{display:block;font-size:14px;margin-bottom:8px}
+ & >div{display:flex;align-items:center;flex-wrap:wrap;gap:3px;margin:6px 0;white-space:normal!important}
+ & strong{margin-inline-start:auto;font-weight:600}
+ & >div:before{content:"";width:7px;height:7px;border-radius:50%;margin-inline-end:5px;background:var(--cb-blue)}
+ & .cbReceived:before{background:#1eb598}
+ & .cbElapsed:before{background:currentColor;opacity:.5}
+}
+#messageHeader[cb-reader][cb-modern]{
+ & #expandedsubjectRow{flex:1 1 auto!important;min-width:0}
+ & #expandedsubjectBox{font-size:15px!important;line-height:20px!important}
+ & #starMessageButton{order:-1;margin:0!important;flex:none}
+ & #headerSubjectSecurityContainer{min-width:0}
+}
+@media(min-width:1120px){
+ #messageHeader[cb-reader][cb-modern]:not([cb-side]):not([cb-actions=reader]){
+  padding-block:8px!important;row-gap:2px!important;
+  grid-template-columns:minmax(0,1fr) minmax(0,55%)!important;
+  & #headerSubjectSecurityContainer{grid-area:1/1/2/2!important}
+  & #expandedsubjectBox{white-space:nowrap!important;overflow:hidden;text-overflow:ellipsis;display:block!important;min-width:0}
+  & #header-view-toolbox{grid-area:1/2/2/3!important;align-self:center!important;margin-block:0!important}
+  &[cb-reader=inline] .cbTimeline{grid-area:2/2/3/3!important;padding-top:0!important;align-self:center!important}
+  &[cb-reader=inline] :is(#expandedtoRow,.cbMeta>.cbAddressBrief){grid-column:1/-1!important}
  }
- & >.cbDay:not(:last-child)::after{
-  content:"";position:absolute;inset-inline-end:0;box-shadow:10px 0 var(--cb-line);
-  inset-block:10%;width:1px;
+}
+/* Position the native message flag against the same box as the sender avatar. */
+@media(min-width:561px){
+ #messageHeader[cb-reader][cb-modern].message-header-show-recipient-avatar:not([cb-noavatar]):has(#expandedfromBox .header-recipient:first-child .recipient-avatar:not([hidden])){
+  position:relative;
+  --cb-photo-size:36px;--cb-photo-top:15px;
+  &:is([cb-compact],:not([cb-multi])){--cb-photo-size:30px;--cb-photo-top:9px}
+  &[cb-actions=reader]{--cb-photo-top:50px}
+  & #expandedfromBox .header-recipient:first-child .recipient-avatar{
+   top:var(--cb-photo-top)!important;width:var(--cb-photo-size)!important;height:var(--cb-photo-size)!important;
+  }
+  & #starMessageButton{
+   position:absolute!important;z-index:3;inset:auto!important;
+   inset-inline-start:calc(var(--cb-edge,13px) + var(--cb-photo-size) - 15px)!important;
+   top:calc(var(--cb-photo-top) + var(--cb-photo-size) - 16px)!important;
+   width:22px!important;height:22px!important;min-width:0!important;min-height:0!important;
+   box-sizing:border-box!important;padding:3px!important;border:0!important;border-radius:50%!important;
+   background-color:var(--cb-panel)!important;cursor:pointer;
+   &:hover{background-color:var(--cb-bg)!important}
+   &:focus-visible{outline:2px solid var(--cb-blue)!important}
+  }
  }
- & time{font-weight:600;color:var(--cb-ink)}
 }
-:root[cb-thread] .cbOpen .cbTimes{
- overflow-clip-margin:content-box 0;
- & .cbStamp{color:color-mix(in srgb,var(--cb-ink) 76%,var(--cb-panel))}
+:root[cb-thread] .cbFlagFace{position:relative;flex:none;margin-inline-end:3px}
+:root[cb-thread] .cbFlagFace>.cbBtn[data-action=star]{
+ position:absolute;inset-inline-end:-6px;bottom:-5px;padding:0;display:grid;place-items:center;
+ width:20px;height:20px;min-height:20px;border-radius:50%;background:var(--cb-panel);line-height:1;
 }
-/* Let the two clocks wrap together before allowing individual timestamps to split. */
-:is(.cbTimeline,.cbTimes)>.cbClockGroup{
- display:inline-flex;flex:0 1 max-content;min-width:0;max-width:100%;
- flex-wrap:wrap;justify-content:end;align-items:center;gap:4px 8px;
- font-variant-numeric:tabular-nums;
-}
-.cbClockGroup>:is(.cbStamp,.cbDelta,.cbMoment,.cbZone){white-space:nowrap}
-@media(max-width:480px){
- :is(.cbTimeline,.cbTimes)>.cbClockGroup{column-gap:5px}
- #messageHeader[cb-reader][cb-modern] .cbMoment{gap:4px}
+:root[cb-thread] .cbOpen[cb-brief] .cbFlagFace>.cbBtn[data-action=star]{position:static}
+@container(max-width:440px){
+ :root[cb-thread] .cbOpen .cbFlagFace>.cbBtn[data-action=star]{position:static}
 }

@@ -232,8 +232,6 @@ td.classicbirdnote-column{text-overflow:clip!important}
 :is(#cbBar,#threadPaneHeaderBar,#unifiedToolbar) .cbSearchGroup svg{height:17px;width:17px}
 :is(#cbBar,#threadPaneHeaderBar,#unifiedToolbar) .cbSearchGroup path{fill:none;stroke:currentColor}
 :is(#cbBar,#threadPaneHeaderBar,#unifiedToolbar) .cbSearchGroup [data-action=search] path{stroke:var(--cb-blue)}
-:is(#cbBar,#threadPaneHeaderBar,#unifiedToolbar) .cbSearchGroup [data-action=advanced]{border-color:var(--cb-line);border-radius:5px;background:var(--cb-bg);padding-inline:7px}
-:is(#cbBar,#threadPaneHeaderBar,#unifiedToolbar) .cbSearchGroup [data-action=advanced]:hover{border-color:var(--cb-blue)}
 #cbBar>.cbBtn:is([data-action=reply],[data-action=archive],[data-action=contacts]):not(:first-child){position:relative;margin-inline-start:11px}
 #cbBar>.cbBtn:is([data-action=reply],[data-action=archive],[data-action=contacts]):not(:first-child)::before{content:"";position:absolute;inset-inline-start:-8px;height:17px;border-inline-start:1px solid var(--cb-line);pointer-events:none}
 #cbBar[cb-fit]>.cbBtn{padding-inline:4px;gap:3px}
@@ -616,8 +614,7 @@ td.classicbirdnote-column{text-overflow:clip!important}
 notification-message[value="remoteContent"],notification[value="remoteContent"]{background:light-dark(#fff2c9,#40341b)!important;color:light-dark(#5c3a04,#ffe3a1)!important;border-inline-start:3px solid #e6ac37!important}
 /* Title search stays in the flow on small windows. */
 #unifiedToolbar>.cbSearchGroup .cbQuery{max-width:none!important}
-#unifiedToolbar>.cbSearchGroup .cbSearchBox [data-action=advanced]{border:0;border-inline-start:1px solid var(--cb-line);border-radius:0 4px 4px 0}
-#unifiedToolbar>.cbSearchGroup .cbSearchBox [data-action=search]{padding-inline:7px 0}
+#unifiedToolbar>.cbSearchGroup .cbSearchBox [data-action=search]{padding-inline:8px}
 @media(min-width:950px){
  #unifiedToolbar:has(>.cbSearchGroup:not([hidden])){position:relative;min-height:38px}
  #unifiedToolbar>.cbSearchGroup:not([hidden]){position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(45vw,710px);min-width:0;margin:0!important;z-index:2}
@@ -922,6 +919,7 @@ notification-message[value="remoteContent"],notification[value="remoteContent"]{
 :root[cb-thread] .cbRich strong{color:inherit}
 /* include header-window */
 /* include header-time */
+/* include assistant */
 
 .cbStrip .cbBtn svg{display:none}
 @container filter-strip (max-width: 425px){

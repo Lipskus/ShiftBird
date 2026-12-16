@@ -1,13 +1,66 @@
 {
-  "manifest_version":2,
-  "content_security_policy":"script-src 'self'; object-src 'none'; connect-src 'none'; img-src 'self' data:; frame-src 'none'; base-uri 'none'; form-action 'none';",
-  "name":"ShiftBird",
-  "description":"Compact mail layout, advanced search, private notes, templates and contact tools for Thunderbird.",
-  "version":"1.0.3",
-  "icons":{"16": "shiftbird-16.png", "24": "shiftbird-24.png", "32": "shiftbird-32.png", "48": "shiftbird-48.png", "64": "shiftbird-64.png", "96": "shiftbird-96.png", "128": "shiftbird-128.png"},
-  "browser_specific_settings":{"gecko":{"id":"{565b5f33-1ed0-4c2e-95d2-6235940dd277}","strict_min_version":"153.0","strict_max_version":"162.*"}},
-  "permissions":["accountsRead","messagesRead","storage","compose","addressBooks"],
-  "background":{"scripts":["languages.js","common.js","clean.js","background.js"]},
-  "options_ui":{"page":"launcher.html","open_in_tab":false},
-  "experiment_apis":{"classicBird":{"schema":"schema.json","parent":{"scopes":["addon_parent"],"paths":[["classicBird"]],"script":"native.js"}}}
+  "manifest_version": 2,
+  "content_security_policy": "script-src 'self'; object-src 'none'; connect-src https: http://127.0.0.1:* http://localhost:*; img-src 'self' data:; frame-src 'none'; base-uri 'none'; form-action 'none';",
+  "name": "ShiftBird",
+  "description": "Compact mail layout, advanced search, private notes, templates and contact tools for Thunderbird.",
+  "version": "1.1.4",
+  "icons": {
+    "16": "shiftbird-16.png",
+    "24": "shiftbird-24.png",
+    "32": "shiftbird-32.png",
+    "48": "shiftbird-48.png",
+    "64": "shiftbird-64.png",
+    "96": "shiftbird-96.png",
+    "128": "shiftbird-128.png"
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "{565b5f33-1ed0-4c2e-95d2-6235940dd277}",
+      "strict_min_version": "153.0",
+      "strict_max_version": "162.*"
+    }
+  },
+  "permissions": [
+    "accountsRead",
+    "messagesRead",
+    "storage",
+    "compose",
+    "addressBooks"
+  ],
+  "background": {
+    "scripts": [
+      "languages.js",
+      "common.js",
+      "clean.js",
+      "ai/locale.js",
+      "ai/core.js",
+      "ai/service.js",
+      "background.js"
+    ]
+  },
+  "options_ui": {
+    "page": "launcher.html",
+    "open_in_tab": false
+  },
+  "experiment_apis": {
+    "classicBird": {
+      "schema": "schema.json",
+      "parent": {
+        "scopes": [
+          "addon_parent"
+        ],
+        "paths": [
+          [
+            "classicBird"
+          ]
+        ],
+        "script": "native.js"
+      }
+    }
+  },
+  "optional_permissions": [
+    "https://*/*",
+    "http://127.0.0.1/*",
+    "http://localhost/*"
+  ]
 }

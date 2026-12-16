@@ -59,6 +59,8 @@ api.classicBird.onAction.addListener(async raw=>{
  const a=JSON.parse(raw);
  try{
   switch(a.kind){
+   case "ai":await aiRequest(a);break;
+   case "aiSettings":await api.tabs.create({url:api.runtime.getURL("ai/settings.html")});break;
    case "manualColumns":await api.storage.local.set({manualColumns:true});break;
    case "note":{
     let ok=false;
@@ -105,12 +107,13 @@ async function setup(first=false){
  if(first)o.privateNotes=Object.entries(await api.storage.local.get(null)).filter(([k,v])=>k.startsWith("note:")&&typeof v==="string").map(([k,v])=>[k.slice(5),v]);
  o.layoutChoice=(await api.storage.local.get("layoutChoice")).layoutChoice;
  o.lang=resolveLang(o);
- o.strings=cbLanguages[o.lang]||{};
+ o.strings={...cbLanguages[o.lang],...aiStrings[o.lang]};
  o.names=Object.fromEntries(Object.entries(actions).map(([k,v])=>[k,translate(o.lang,...v)]));
  o.actionPlan=messageActions(o);
+ const c=await aiConfig();if(c.enabled)o.ai=c;
  await api.classicBird.configure(JSON.stringify(o));
 }
-api.storage.onChanged.addListener(ch=>{if(ch.options||ch.library)setup().catch(console.error);});
+api.storage.onChanged.addListener(ch=>{if(ch.options||ch.library||ch.assistant)setup().catch(console.error);});
 // Do not infer first installation from missing preferences on update.
 api.runtime.onInstalled.addListener(async details=>{
  const data=await api.storage.local.get(["welcomeSeen","options","layoutChoice"]);

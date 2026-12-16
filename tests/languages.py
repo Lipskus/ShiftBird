@@ -21,7 +21,7 @@ with sync_playwright() as pw:
           runtime:{connect:()=>({onMessage:{addListener(){}}}),onMessage:{addListener(){}},sendMessage:async()=>''},
           classicBird:{layout:async k=>k==='saveColumns'?'ok':k==='columns'?JSON.stringify({name:'Inbox',uri:'demo',cols:['subjectCol','senderCol','dateCol','classicbirdnote'].map((id,i)=>({id,label:['Subject','From','Date','Note'][i],resize:true,visible:true}))}):'bottom'}
         };""")
-        for view in ['options','search','templates','contacts']:
+        for view in ['options','search','templates','contacts','ai/settings']:
             page.goto((root/(view+'.html')).as_uri())
             page.wait_for_function("document.documentElement.lang===code && typeof cbLanguages!=='undefined'")
             if view=='options':
@@ -39,21 +39,39 @@ with sync_playwright() as pw:
                 assert page.is_checked('#smartThreads')
                 page.uncheck('#smartThreads')
                 page.click('#nav3')
-                assert page.locator('#timeline input:checked').count()==4
+                assert page.locator('#timeline input:checked').count()==0
                 assert page.input_value('#headerButtons')=='auto'
                 assert page.input_value('#datePlace')=='inline'
+                assert page.locator('.preview header p .timeline').count()==1
                 page.select_option('#datePlace','below')
+                assert page.locator('.preview header p + .timeline').count()==1
+                previous=page.locator('.preview .timeline').inner_text()
                 page.select_option('#headerButtons','icons')
-                page.uncheck('#timeSeconds')
+                assert page.locator('#timeSeconds').count()==0
                 page.check('#timeZone')
+                assert page.locator('.preview .timeline').inner_text()!=previous
                 page.click('#save')
-                page.wait_for_function("data.options.smartThreads===false && data.options.tabSwitcher===true && data.options.datePlace==='below' && data.options.headerButtons==='icons' && data.options.timeSeconds===false && data.options.timeZone===true")
+                page.wait_for_function("data.options.smartThreads===false && data.options.tabSwitcher===true && data.options.datePlace==='below' && data.options.headerButtons==='icons' && data.options.timeSeconds===undefined && data.options.timeZone===true")
                 page.click('#nav0')
                 page.select_option('#lang','uk')
                 assert page.evaluate('document.documentElement.lang')=='uk'
                 page.select_option('#lang','auto')
                 assert page.evaluate('document.documentElement.lang')==code
                 assert page.evaluate("resolveLang({lang:'xx'})")== 'en'
+                assert page.locator("#sbAssistant").count()==1
+            if view=="ai/settings":
+                page.wait_for_function('document.querySelector("#url").value.includes("11434")')
+                assert not page.is_checked("#enabled")
+                assert not page.is_checked("#reviewFirst")
+                assert page.is_checked("#mask")
+                page.locator("nav button").nth(2).click()
+                assert page.is_disabled('#del') and page.is_disabled('#export') and page.locator('#vars button').first.is_disabled()
+                page.click("#add")
+                assert page.is_enabled('#del') and page.is_enabled('#export')
+                page.fill("#name","Demo")
+                page.locator("#vars button").nth(2).click()
+                assert page.input_value("#text")=="{{message}}"
+                assert page.evaluate('document.body.scrollWidth <= innerWidth')
             if view=='search':
                 page.click('#add')
                 page.locator('.rule button').first.click()
@@ -80,7 +98,7 @@ with sync_playwright() as pw:
             if view in ('templates','contacts'):
                 assert not page.locator('#toast').is_visible(), page.locator('#toast').inner_text()
             if os.getenv('CB_SCREENSHOTS'):
-                page.screenshot(path=os.getenv('CB_SCREENSHOTS')+'/'+code+view+'.png')
+                page.screenshot(path=os.getenv('CB_SCREENSHOTS')+'/'+code+view.replace('/','-')+'.png')
             assert not errors, (code,view,errors)
         print(code,'OK',flush=True)
         page.close()

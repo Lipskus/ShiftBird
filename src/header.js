@@ -65,11 +65,10 @@
    };
    add(o.strings?.messageFrom||tr("Od","From"),h.mime2DecodedAuthor||h.author);
    for(const g of groups)add(g.label,g.addresses.map(addressText).join("\n"));
-   const format=new Intl.DateTimeFormat(o.lang,{dateStyle:"medium",timeStyle:"long"});
-   const sent=data?Date.parse(data.date?.headerValue):h.date/1000;
-   const received=h.getUint32Property("dateReceived")*1000;
+   const format=new Intl.DateTimeFormat(o.lang,{dateStyle:"medium",timeStyle:"short",hourCycle:"h23"});
+   const {sent,received}=stampData(h,Date.parse(data?.date?.headerValue));
    if(Number.isFinite(sent)&&sent>0)add(tr("Wysłano","Sent"),format.format(sent));
-   if(received>0&&received!==Math.floor(h.date/1e6)*1000&&received!==sent)add(tr("Odebrano","Received"),format.format(received));
+   if(received>0)add(tr("Odebrano","Received"),format.format(received));
    // Reuse only Thunderbird's own status, never infer verification from MIME headers.
    const crypto=data&&id(d,"cryptoBox");
    if(crypto&&!crypto.hidden){
@@ -132,6 +131,8 @@
     if(star)subject.append(star);
     subject.append(count);
    }
+   const subjectText=id(d,"expandedsubjectBox"),prevTitle=subjectText?.getAttribute("title");
+   if(subjectText)state.unload.push(()=>prevTitle==null?subjectText.removeAttribute("title"):subjectText.setAttribute("title",prevTitle));
    const menuItems=[];
    if(toggle){
     const label=make(d,"span","",tr("Tło wiadomości","Message background"));
@@ -203,6 +204,8 @@
     for(const btn of fold.querySelectorAll("button"))btn.setAttribute("aria-controls","expanded"+btn.dataset.group+"Row");
     if(fold.firstChild?.dataset.group&&groups.some(g=>g.key==="reply-to"))fold.firstChild.setAttribute("aria-controls",fold.firstChild.getAttribute("aria-controls")+" expandedreply-toRow");
     h.toggleAttribute("cb-foldable",true);
+    const title=id(d,"expandedsubjectBox");
+    if(title)title.title=title.textContent.trim();
     sync();updateFiles();
    }
    const listener={onStartHeaders:reset,onEndHeaders:update,onEndAttachments:updateFiles};

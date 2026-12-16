@@ -30,14 +30,17 @@ with sync_playwright() as pw:
           runtime:{connect:()=>({onMessage:{addListener(){}}}),onMessage:{addListener(){}},sendMessage:async()=>''},
           classicBird:{layout:async k=>k==='saveColumns'?'ok':k==='columns'?JSON.stringify({name:'Inbox',uri:'demo',cols:['subjectCol','senderCol','dateCol','classicbirdnote'].map((id,i)=>({id,label:['Subject','From','Date','Note'][i],resize:true,visible:true}))}):'bottom'}
         };""")
-        for view in ['options','search','templates','contacts','welcome','launcher']:
+        for view in ['options','search','templates','contacts','welcome','launcher','ai/settings']:
             page.goto((root/((view if view!='welcome' else 'options')+'.html')).as_uri()+('#welcome' if view=='welcome' else ''))
             page.wait_for_timeout(50)
-            for i in range({'options':9,'welcome':3,'contacts':2}.get(view,1)):
+            for i in range({'options':9,'welcome':3,'contacts':2,'ai/settings':3}.get(view,1)):
+                if view=='ai/settings':
+                    page.locator('nav button').nth(i).click()
+                    if i==2:page.click('#add')
                 if view=='options':page.locator('#nav'+str(i)).evaluate('(e)=>e.click()')
                 if view=='welcome' and i:page.locator('#save').evaluate('(e)=>e.click()')
                 if view=='contacts' and i:page.click('[data-act=import]')
-                for width,height in ([(620,460),(430,460),(360,460)] if view=='launcher' else [(1280,720),(900,620),(680,570)]):
+                for width,height in ([(620,460),(430,460),(360,460)] if view=='launcher' else [(1280,720),(680,570),(380,520)] if view=='ai/settings' else [(1280,720),(900,620),(680,570)]):
                     page.set_viewport_size(dict(width=width,height=height))
                     if view=='launcher':
                         assert page.evaluate('document.querySelector(".intro img").naturalWidth>0 && !!document.querySelector("#settings").innerText.trim()')
@@ -48,6 +51,6 @@ with sync_playwright() as pw:
                     assert 'ShiftBird' in page.title(),page.title()
                     over=page.evaluate("""()=>[...document.querySelectorAll('body,*')].filter(e=>e.id!=='grid'&&e.clientWidth>0&&e.scrollWidth>e.clientWidth+6&&!['INPUT','SELECT','TEXTAREA'].includes(e.tagName)&&getComputedStyle(e).overflowX!='hidden').map(e=>[e.id||e.className||e.tagName,e.scrollWidth-e.clientWidth]).slice(0,5)""")
                     assert not over,(theme,code,view,i,width,over)
-                    if code in ('pl','en') and width==1280 and os.getenv('SHOTS'):page.screenshot(path=f"{os.environ['SHOTS']}/{code}-{theme}{view}{i}.png")
+                    if code in ('pl','en') and width==1280 and os.getenv('SHOTS'):page.screenshot(path=f"{os.environ['SHOTS']}/{code}-{theme}{view.replace(chr(47),chr(45))}{i}.png")
         assert not errors,errors
         print(theme,code,"OK");page.close()

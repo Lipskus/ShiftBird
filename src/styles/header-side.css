@@ -30,22 +30,12 @@
  & #extraHeadersArea:not(:has(> :not([hidden]))){display:none}
  & :is(.message-header-row,#extraHeadersArea){overflow-wrap:anywhere;min-inline-size:0}
 }
-/* Keep room for the sender. A single timestamp fits at smaller widths. */
+/* Keep the date next to the sender, regardless of timestamp availability. */
 @media(min-width:600px){
  #messageHeader[cb-reader][cb-modern][cb-side]:has(.cbTimeline:not([hidden])){
-  @media(min-width:800px){
-   & {grid-template-columns:minmax(0,1fr) fit-content(59%)!important;column-gap:32px!important}
-   & #headerSubjectSecurityContainer{grid-column:1/-1!important}
-   & #expandedfromRow{grid-column:1/2!important}
-   & .cbTimeline{grid-area:2/2/3/3!important;align-self:center!important;margin:0!important}
-  }
-  @media(width < 800px){
-   &:not(:has(.cbSent ~ .cbReceived)){
-    grid-template-columns:minmax(0,1fr) fit-content(53%)!important;column-gap:32px!important;
-    & #headerSubjectSecurityContainer{grid-column:1/-1!important}
-    & #expandedfromRow{grid-column:1/2!important}
-    & .cbTimeline{grid-area:2/2/3/3!important;align-self:center!important;margin:0!important}
-   }
-  }
+  grid-template-columns:minmax(0,1fr) max-content!important;column-gap:14px!important;
+  & #headerSubjectSecurityContainer{grid-column:1/-1!important}
+  & #expandedfromRow{grid-column:1/2!important}
+  & .cbTimeline{grid-area:2/2/3/3!important;align-self:center!important;margin:0!important}
  }
 }

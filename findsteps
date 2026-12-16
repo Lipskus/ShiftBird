@@ -1,0 +1,23 @@
+def query(s):
+ js('const el=d.querySelector(".cbSearchBox .cbQuery");el.value='+json.dumps(s)+';el.dispatchEvent(new w.Event("input",{bubbles:true}))')
+ time.sleep(.8)
+ return js('return a.gDBView.rowCount')
+assert query('alipski')==3
+assert query('ALIPSKI@FIRST')==1
+assert query('')>=16
+assert query('AlIpSkI')==3
+print('Live filter OK')
+shot('live-'+v)
+js('const el=d.querySelector(".cbSearchBox .cbQuery");el.dispatchEvent(new w.KeyboardEvent("keydown",{key:"Enter",bubbles:true,cancelable:true}))')
+time.sleep(2)
+def result():
+ return js('''return [...Services.wm.getEnumerator(null)].map(x=>[x.location.href,...[...x.document.querySelectorAll("browser")].map(b=>[b.currentURI?.spec?.split("/").pop(),b.contentDocument?.querySelector(".rule input")?.value,b.contentDocument?.querySelector("#count")?.textContent,b.contentDocument?.querySelector("#status")?.textContent])])''')
+print(result())
+js('d.querySelector(".cbSearchBox [data-action=search]").click()')
+time.sleep(1)
+print(result())
+for handle in send("WebDriver:GetWindowHandles"):
+ send("WebDriver:SwitchToWindow",handle=handle)
+ if js('return window.location.href.includes("extensionPopup")'):
+  shot("advanced-"+v)
+  break

@@ -83,7 +83,7 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
   def colors():
    return editor('const button=doc.querySelector("#composeToolbar2 [data-action=sun]");return [doc.documentElement.getAttribute("cb-theme"),c.getComputedStyle(doc.getElementById("composeToolbar2")).backgroundColor,c.getComputedStyle(doc.getElementById("msgSubjectContainer")).backgroundColor,style(body).backgroundColor,button.title,button.querySelector("path").getAttribute("d")]')
   initial=colors()
-  for theme in ['dark','light','dark']:
+  for theme in [scheme,'dark' if scheme=='light' else 'light',scheme]:
    values=editor('return [style(sig).borderInlineStartWidth,style(sig).paddingInlineStart,style(sig.querySelector("strong")).color,style(body.querySelector("blockquote")).borderInlineStartWidth,!!doc.querySelector(".cbTemplates")]')
    print(theme,values)
    assert values[:3]==["0px","0px","rgb(52, 141, 209)"] and values[4]
@@ -92,8 +92,8 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
    capture("msgcompose","-compose-"+scheme+"-"+theme)
    print(current[:5])
    assert current[:3]==initial[:3]
-   if theme=="dark":assert current==initial
-   else:assert current[3]=="rgb(255, 255, 255)" and all(current[i]!=initial[i] for i in [3,4,5])
+   if theme==scheme:assert current==initial
+   else:assert current[3]==("rgb(255, 255, 255)" if theme=="light" else "rgb(20, 29, 42)") and all(current[i]!=initial[i] for i in [3,4,5])
    assert editor('return doc.querySelector("#composeToolbar2 [data-action=sun]").getAttribute("aria-label")')==current[4]
    editor('doc.querySelector("#composeToolbar2 [data-action=sun]").click()');time.sleep(.25)
  finally:

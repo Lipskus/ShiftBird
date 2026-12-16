@@ -14,7 +14,7 @@ with sync_playwright() as pw:
  runtime:{connect:()=>({onMessage:{addListener(fn){window.layoutChanged=fn;}}}),onMessage:{addListener(){}},sendMessage:async()=>""},
  accounts:{list:async()=>[{name:"Demo",folders:[{id:"in",name:"Inbox",subFolders:[{name:"Sub",id:"sub"}]},{id:"bin",name:"Trash",type:"trash"}]}]},
  messages:{query:async q=>{calls.push(q);window.q=q;return "A"},
- continueList:async key=>({id:key==="A"?"B":null,messages:Array.from({length:65},(_,i)=>i+(key==="A"?1:66)).filter(i=>(!q.author||i%2===0)&&(!q.subject||i<=10)).map(i=>({id:i,author:"T",subject:"Test "+i,date:new Date(2026,1,i),folder:{name:"Demo",path:"/Demo",id:"in"}}))}),
+ continueList:async key=>({id:key==="A"?"B":null,messages:Array.from({length:65},(_,i)=>i+(key==="A"?1:66)).filter(i=>(!q.author||i%2===0)&&(!q.subject||i<=10)).map(i=>({id:i,author:i%2===0?"T":"B",subject:"Test "+i,date:new Date(2026,1,i),folder:{name:"Demo",path:"/Demo",id:"in"}}))}),
  listInlineTextParts:async()=>[{contentType:"text/plain",content:"<img src=x onerror=alert()>"}]},
  classicBird:{layout:async v=>{if(v==="view")return "table";if(v==="density")return "compact";if(v!=="current")window.layout=v;return window.layout||"bottom";},open:async (ids,index)=>{window.opened=ids[index]},show:async id=>{window.shown=id}}
  };""")
@@ -36,6 +36,17 @@ with sync_playwright() as pw:
  click('save');page.fill('#title','Test');click('store');click('clear');page.select_option('#saved','0')
  assert page.locator('.rule').count()==2
  click('none');click('go');assert 'Wybierz' in page.inner_text('#status')
+ page.evaluate("""() => {
+   const api=browser.messages;
+   const hit=(id,author,recipients=[])=>({id,subject:'Mail',author,recipients,date:new Date(2026,1,id),folder:{name:'Demo',id:'in'}});
+   api.query=async q=>q.fullText?'native':'headers';
+   api.continueList=async key=>({id:null,messages:key==='native'?[hit(1,'alipski@one.test')]:[
+    hit(1,'alipski@one.test'),hit(2,'Adam <ALIPSKI@two.test>'),hit(3,'Dan',['alipski@third.test']),hit(4,'unrelated@one.test')
+   ]});
+ }""")
+ for field,n in [('author',2),('recipients',1),('fullText',3)]:
+  click('clear');page.select_option('.rule select',field);page.fill('.rule input','alipski');click('go');count(n)
+ print('OK: address substrings, recipient domains, mixed case, duplicate suppression.')
  # Delayed pages, cancellation and repeated IDs. An old operation must not touch the new one.
  page.evaluate("""() => {
    const api=browser.messages;
@@ -114,7 +125,7 @@ with sync_playwright() as pw:
  assert not errors,errors
  click('nav2');page.click('[data-list=false]');assert page.locator('[data-list=false]').get_attribute('aria-pressed')=='true';click('cancel')
  assert page.locator('[data-list=true]').get_attribute('aria-pressed')=='true'
- page.fill('#lookup','sekundy');assert page.is_visible('#timeSeconds')
+ page.fill('#lookup','strefa czasowa');assert page.is_visible('#timeZone') and not page.locator('#timeSeconds').count()
  page.fill('#lookup','');click('nav4')
  assert page.input_value('#actionLayout')=='smart'
  page.select_option('#actionLayout','classic');click('save');assert page.evaluate('data.options.actionLayout')=='classic'

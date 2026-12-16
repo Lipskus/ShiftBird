@@ -9,7 +9,7 @@ v=sys.argv[1]
 with tempfile.TemporaryDirectory(dir='.') as tmp:
  root=Path(tmp).resolve()
  box=root/'Mail/Local Folders';box.mkdir(parents=True)
- prefs={'marionette.port':2897,'ui.systemUsesDarkTheme':1,'mail.rights.version':999,'mail.shell.checkDefaultClient':False,'mail.provider.enabled':False,'mail.accountmanager.accounts':'account1','mail.accountmanager.localfoldersserver':'server1','mail.accountmanager.defaultaccount':'account1','mail.account.account1.server':'server1','mail.server.server1.hostname':'Local Folders','mail.server.server1.userName':'nobody','mail.server.server1.type':'none','mail.server.server1.directory':str(box),'mail.server.server1.directory-rel':'[ProfD]Mail/Local Folders','mail.threadpane.listview':1,'mail.pane_config.dynamic':0,'mailnews.start_page.enabled':False,'datareporting.policy.dataSubmissionPolicyBypassNotification':True,'mail.biff.show_alert':False,'mailnews.default_view_flags':1,'mail.account.account1.identities':'id1','mail.identity.id1.useremail':'biuro@example.test','mail.identity.id1.fullName':'Biuro','mail.identity.id1.valid':True}
+ prefs={'marionette.port':2897+int("esr" in v),'ui.systemUsesDarkTheme':1,'mail.rights.version':999,'mail.shell.checkDefaultClient':False,'mail.provider.enabled':False,'mail.accountmanager.accounts':'account1','mail.accountmanager.localfoldersserver':'server1','mail.accountmanager.defaultaccount':'account1','mail.account.account1.server':'server1','mail.server.server1.hostname':'Local Folders','mail.server.server1.userName':'nobody','mail.server.server1.type':'none','mail.server.server1.directory':str(box),'mail.server.server1.directory-rel':'[ProfD]Mail/Local Folders','mail.threadpane.listview':1,'mail.pane_config.dynamic':0,'mailnews.start_page.enabled':False,'datareporting.policy.dataSubmissionPolicyBypassNotification':True,'mail.biff.show_alert':False,'mailnews.default_view_flags':1,'mail.account.account1.identities':'id1','mail.identity.id1.useremail':'biuro@example.test','mail.identity.id1.fullName':'Biuro','mail.identity.id1.valid':True}
  (root/'user.js').write_text(''.join('user_pref('+json.dumps(k)+','+json.dumps(val)+');\n' for k,val in prefs.items()))
 
  key=root/'test.key';cert=root/'test.crt'
@@ -30,7 +30,7 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
  p=subprocess.Popen([v+'/thunderbird/thunderbird','-headless','-no-remote','-profile',str(root),'--marionette','--remote-allow-system-access'],env=dict(os.environ,MOZ_REMOTE_ALLOW_SYSTEM_ACCESS='1',MOZ_HEADLESS_WIDTH='1920',MOZ_HEADLESS_HEIGHT='1080'),stdout=open(v+'.log','w'),stderr=subprocess.STDOUT)
  try:
   for _ in range(80):
-   try:s=socket.create_connection(('127.0.0.1',2897),timeout=15);break
+   try:s=socket.create_connection(('127.0.0.1',2897+int("esr" in v)),timeout=15);break
    except:time.sleep(.25)
   def recv():
    b=b''
@@ -69,9 +69,14 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
     print(layout,data)
     if data[0]=='Unsigned':
      assert not data[2];continue
+    gap=m("""const rect=k=>q(k).getBoundingClientRect(),r=m.createRange(),title=q("#expandedsubjectBox");r.selectNodeContents(title);
+    return [rect("#encryptionTechBtn").left-Math.min(r.getBoundingClientRect().right,rect("#expandedsubjectBox").right),...["#expandedsubjectRow","#expandedsubjectBox","#expandedButtonsBox","#cryptoBox","#encryptionTechBtn"].map(k=>[k,rect(k).x,rect(k).width,b.getComputedStyle(q(k)).flex]) ]""")
+    print("spacing",gap)
     shot('secure'+str(layout)+str(i))
     assert data[1]=='S/MIME' and data[2]>0 and data[6]>0 and data[4]<=data[5] and data[7]==bool(layout)
-    if not layout:assert 0<=data[3]<=32
+    if not layout:
+     assert data[3]>=0
+     assert 0<=gap[0]<=16,gap
  finally:
   try:send('Marionette:Quit',flags=['eForceQuit']);p.wait(timeout=4)
   except:p.terminate();p.wait()
