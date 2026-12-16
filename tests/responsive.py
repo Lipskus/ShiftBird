@@ -5,6 +5,7 @@ from playwright.sync_api import sync_playwright
 
 root = Path(__file__).resolve().parents[1] / 'src'
 locales = 'pl en de fr es it pt ru uk sv da nb'.split()
+checked = 0
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM'))
     for theme in ('light','dark'):
@@ -42,6 +43,7 @@ with sync_playwright() as pw:
                 if view=='welcome' and i:page.locator('#save').evaluate('(e)=>e.click()')
                 if view=='contacts' and i:page.click('[data-act=import]')
                 for width,height in ([(1280,720),(680,570),(380,520)] if view=='ai/settings' else [(1280,720),(900,620),(680,570)]):
+                    checked += 1
                     page.set_viewport_size(dict(width=width,height=height))
                     if view in ('options','welcome'):
                         info=page.evaluate("""()=>[...document.querySelectorAll('footer.actions button')].filter(e=>e.clientWidth).map(e=>[e.id,parseFloat(getComputedStyle(e).paddingInlineStart),parseFloat(getComputedStyle(e).paddingInlineEnd),e.scrollHeight-e.clientHeight,e.scrollWidth-e.clientWidth])""")
@@ -53,3 +55,6 @@ with sync_playwright() as pw:
                     if code in ('pl','en') and width==1280 and os.getenv('SHOTS'):page.screenshot(path=f"{os.environ['SHOTS']}/{code}-{theme}{view.replace(chr(47),chr(45))}{i}.png")
         assert not errors,errors
         print(theme,code,"OK");page.close()
+
+assert checked == 1368, checked
+print(checked, "layout combinations checked")

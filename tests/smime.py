@@ -1,7 +1,7 @@
 """From the project directory run python tests/smime.py 162.0 with Thunderbird unpacked under 162.0/thunderbird/ and the XPI in dist/."""
 from email.utils import formatdate
 from pathlib import Path
-from package_path import xpi
+from package_path import xpi, offline
 import tempfile,sys,time,json,base64,socket,subprocess,os
 from email.message import EmailMessage
 from email.policy import SMTP
@@ -10,6 +10,7 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
  root=Path(tmp).resolve()
  box=root/'Mail/Local Folders';box.mkdir(parents=True)
  prefs={'marionette.port':2897+int("esr" in v),'ui.systemUsesDarkTheme':1,'mail.rights.version':999,'mail.shell.checkDefaultClient':False,'mail.provider.enabled':False,'mail.accountmanager.accounts':'account1','mail.accountmanager.localfoldersserver':'server1','mail.accountmanager.defaultaccount':'account1','mail.account.account1.server':'server1','mail.server.server1.hostname':'Local Folders','mail.server.server1.userName':'nobody','mail.server.server1.type':'none','mail.server.server1.directory':str(box),'mail.server.server1.directory-rel':'[ProfD]Mail/Local Folders','mail.threadpane.listview':1,'mail.pane_config.dynamic':0,'mailnews.start_page.enabled':False,'datareporting.policy.dataSubmissionPolicyBypassNotification':True,'mail.biff.show_alert':False,'mailnews.default_view_flags':1,'mail.account.account1.identities':'id1','mail.identity.id1.useremail':'biuro@example.test','mail.identity.id1.fullName':'Biuro','mail.identity.id1.valid':True}
+ offline(prefs)
  (root/'user.js').write_text(''.join('user_pref('+json.dumps(k)+','+json.dumps(val)+');\n' for k,val in prefs.items()))
 
  key=root/'test.key';cert=root/'test.crt'

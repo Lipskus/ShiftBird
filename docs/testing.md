@@ -25,7 +25,7 @@ python tests/languages.py
 python tests/responsive.py
 ```
 
-Set SHOTS to an existing directory to regenerate screenshots during responsive checks. The matrix covers 17 interface states, three viewport sizes per state, two themes and 12 languages. It checks overflow and selected controls, not translation quality or screen reader output.
+Set SHOTS to an existing directory to regenerate screenshots during responsive checks. The matrix covers 19 interface states, three viewport sizes per state, two themes and 12 languages. It checks overflow and selected controls, not translation quality or screen reader output.
 
 ## Thunderbird integration
 
@@ -136,3 +136,9 @@ for 14 days. The suite checks three reading layouts, the date popup, saved searc
 transfer, AI settings after restart and a synthetic secret marker on disk.
 Check real OS drag gestures on Windows separately. A failure creates or updates
 one issue per channel. Close it once verified. If issue creation is disabled, use the Actions logs.
+
+## Extended regression
+
+[Quality roadmap](qa-roadmap.md) · [Extended runs](https://github.com/Lipskus/ShiftBird/actions/workflows/regression.yml)
+
+On relevant pushes, Mondays at 06:47 UTC and manual dispatch, six native jobs split reading, layout and integration across ESR and release. A separate Chromium job runs four mocked-page suites including 1,368 combinations (19 states × 3 sizes × 2 themes × 12 languages). Review each suite separately from the four-channel compatibility run.

@@ -1,0 +1,87 @@
+name: Extended regression
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '47 6 * * 1'
+  push:
+    branches: [main]
+    paths: ['src/**', 'ci/**', 'tests/**', 'build.py', '.github/workflows/regression.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: regression-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  native:
+    name: ${{ matrix.channel }} / ${{ matrix.suite }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        channel: [stable, esr]
+        suite: [reading, layout, integration]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Install disposable certificate tools
+        if: matrix.suite == 'reading'
+        run: |
+          if ! command -v certutil >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends libnss3-tools
+          fi
+      - name: Verify client and build package
+        run: |
+          python3 ci/thunderbird.py resolve "${{ matrix.channel }}"
+          python3 ci/thunderbird.py install
+          python3 build.py
+          python3 ci/thunderbird.py prepare
+      - name: Isolated Thunderbird scenarios
+        run: bash ci/offline.sh python3 ci/run.py "${{ matrix.suite }}"
+      - if: always()
+        run: |
+          if test -f report/summary.md; then cat report/summary.md >> "$GITHUB_STEP_SUMMARY"; fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: ${{ matrix.channel }}-${{ matrix.suite }}-${{ github.run_attempt }}
+          path: report/
+          retention-days: 14
+
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Install browser
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install playwright==1.62.0
+          .venv/bin/playwright install chromium --only-shell
+      - name: Settings, search, contacts, templates, languages and layout
+        run: |
+          mkdir -p report
+          result=0
+          for test in check studio languages responsive; do
+            if timeout 300 bash ci/offline.sh "$PWD/.venv/bin/python" -u "tests/$test.py" > "report/$test.log" 2>&1; then
+              echo "- $test PASS" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "- $test FAIL" >> "$GITHUB_STEP_SUMMARY"
+              result=1
+            fi
+            tail -15 "report/$test.log"
+          done
+          exit "$result"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: browser-${{ github.run_attempt }}
+          path: report/
+          retention-days: 14
