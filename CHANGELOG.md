@@ -1,5 +1,10 @@
 # Changes
 
+## 1.3.1
+
+- Evaluate advanced search conditions together in the local folder database and return matching rows in batches. Use Thunderbird search for unavailable bodies and attachment filters.
+- Drag attachment tiles from a separate message window or reading pane into a compose window. Dragging a checked item includes the other checked items in its group.
+
 ## 1.3.0
 
 - Open Settings directly. Run setup from the sidebar after installation.

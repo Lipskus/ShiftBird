@@ -108,3 +108,31 @@ Use `python tests/responsive.py` with Playwright and CHROMIUM set to the Chromiu
 ## Settings and migration checks
 
 Run python tests/ai_restart.py 162.0 and repeat with 153.9.0esr on Linux. Use disposable profiles only. The driver installs a test copy in two consecutive application processes. It checks legacy migration, settings, synthetic credentials, Unicode prompts and a saved model list. The file scan looks for a synthetic UTF-8 and UTF-16LE marker in files below 64 MB. This cannot exclude compressed records, old database pages, backups or server logs. Model discovery and permission responses in tests/check.py are simulated.
+
+## 1.3.1 regression tests
+
+Run `python tests/perf.py 162.0` and `python tests/drag.py 162.0` with the unpacked Thunderbird directory, then repeat for 153.9.0esr. Run tests/perf.py separately from tests/search_profiles.py because they share a port.
+
+The benchmark uses 3,000 synthetic local messages. It times sender, combined criteria and full-text lookups, checks cancellation and verifies all IDs in a broad query are unique. Results vary with hardware, folder state and network access. The Thunderbird fallback still handles attachment criteria and unavailable message bodies.
+
+The headless drag test opens separate message and compose windows. It uses synthetic DOM events and a simulated source node, with Thunderbird's native transfer format and compose drop handler. It also checks two distinct flavor indexes using separate DataTransfer objects. A physical mouse gesture on Windows and delivery through a live account are outside this test.
+
+## Continuous compatibility
+
+[GitHub Actions](https://github.com/Lipskus/ShiftBird/actions/workflows/compatibility.yml)
+checks Mozilla's ESR, release, beta and daily Linux x86-64 builds (Polish locale) at 05:27 UTC.
+A new version, SHA-512 digest or commit triggers native tests. Monday, manual runs
+and relevant pushes to main always test all four. Cache eviction simply repeats tests.
+
+The workflow verifies Mozilla archive checksums, builds the XPI, then starts
+Thunderbird in a loopback-only network namespace with synthetic local mail.
+A build above the manifest ceiling uses a disposable probe with only the upper
+limit raised. A passing probe does not change published support. Search and AI
+scenarios also inject fixture drivers into disposable copies. No live AI provider is used.
+
+Artifacts retain build metadata, scenario results, logs and captured screenshots
+for 14 days. The suite checks three reading layouts, the date popup, saved searches,
+3,000-message search pagination and cancellation, simulated cross-window attachment
+transfer, AI settings after restart and a synthetic secret marker on disk.
+Check real OS drag gestures on Windows separately. A failure creates or updates
+one issue per channel. Close it once verified. If issue creation is disabled, use the Actions logs.

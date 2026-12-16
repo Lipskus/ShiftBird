@@ -1,6 +1,6 @@
 """From the project directory run python tests/date_ui.py 162.0 with Thunderbird unpacked under 162.0/thunderbird/ and the XPI in dist/."""
 from pathlib import Path
-from package_path import xpi
+from package_path import xpi, offline
 import tempfile,sys,time,json,base64,socket,subprocess,os
 from email.message import EmailMessage
 from email.policy import SMTP
@@ -17,6 +17,7 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
  for folder,children in [('Bookings',['Arrivals','Departures','Seasonal berths']),('Events',['Regattas','Training']),('Operations',['Dock plans','Safety'])]:
   sub=box/(folder+'.sbd');sub.mkdir()
   for entry in children:(sub/entry).touch()
+ offline(prefs)
  (root/'user.js').write_text(''.join('user_pref('+json.dumps(k)+','+json.dumps(val)+');\n' for k,val in prefs.items()))
  with (box/'Marina').open('wb') as f:
   subjects=['Rezerwacja miejsca w marinie na weekend – potwierdzenie terminu i godziny przypłynięcia']*3+['Updated dock plan for January','Winter regatta entries','Saturday sailing workshop','Potwierdzenie rezerwacji miejsca B12 i odbiór kluczy w biurze mariny','New gate access cards','Safety equipment checklist','Dock lighting schedule','Annual club meeting','Supplier delivery confirmation','Spring launch dates','Harbour guide update','Team lunch on Friday','Pontoon inspection report','Visitor parking permits','New members welcome pack']
@@ -102,6 +103,10 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
   js('a.sortController.sortThreaded()');time.sleep(.5)
   light='light' in sys.argv
   exec(Path('tests/date_steps.py').read_text())
+ except Exception:
+  try:shot("failure"+v)
+  except Exception:pass
+  raise
  finally:
   try:send('Marionette:Quit',flags=['eForceQuit']);p.wait(timeout=4)
   except:p.terminate();p.wait()

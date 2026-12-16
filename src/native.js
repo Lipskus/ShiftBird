@@ -2115,7 +2115,84 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
    }
    for(const entry of [...loading.values()])try{entry.release();}catch{}
    owner.layout=null;stop();unregisterNotes();applyPrefs();drafts.clear();loading.clear();reading.clear();owner.updateReader=null;requests.clear();};
+  /*SEARCH_MATCH*/
+  // Evaluate conditions against the local folder database in bounded slices.
+  // Leave unsupported folders to messages.query instead of assuming missing bodies are empty.
+  let cursor;
+  function* scanFolders(q){
+   const {getFolder}=ChromeUtils.importESModule("resource:///modules/ExtensionAccounts.sys.mjs");
+   const {parseEncodedAddrHeader}=ChromeUtils.importESModule("resource:///modules/ExtensionMessages.sys.mjs");
+   const bodyRule=([k])=>k==="body"||k==="fullText";
+   const rules=q.conditions.slice().sort((a,b)=>Number(bodyRule(a))-Number(bodyRule(b)));
+   const needsBody=rules.some(bodyRule);
+   for(const id of q.ids){
+    const sessions=new Map();
+    try{
+     const {folder}=getFolder(id);
+     if(folder.isServer)continue;
+     if(folder.getFlag(Ci.nsMsgFolderFlags.Virtual)||needsBody&&!["imap","pop3","none"].includes(folder.server.type)){
+      yield {retry:id};continue;
+     }
+     const meta=ext.folderManager.convert(folder);
+     const db=folder.msgDatabase;
+     const bodyMatches=(hdr,text)=>{
+      if(folder.server.type==="imap"&&!(hdr.flags&Ci.nsMsgMessageFlags.Offline))throw Error("uncached");
+      let session=sessions.get(text);
+      if(!session){
+       session=Cc["@mozilla.org/messenger/searchSession;1"].createInstance(Ci.nsIMsgSearchSession);
+       session.addScopeTerm(Ci.nsMsgSearchScope.offlineMail,folder);
+       const term=session.createTerm();
+       term.attrib=Ci.nsMsgSearchAttrib.Body;
+       term.op=Ci.nsMsgSearchOp.Contains;
+       const value=term.value;value.attrib=term.attrib;value.str=text;term.value=value;
+       session.appendTerm(term);sessions.set(text,session);
+      }
+      return session.MatchHdr(hdr,db);
+     };
+     for(const hdr of folder.messages){
+      const date=hdr.dateInSeconds*1000;
+      if(date<q.from||date>q.to||q.unread&&hdr.isRead||q.flagged&&!hdr.isFlagged){yield null;continue;}
+      const h={};
+      const check=([field,term,op="contains"])=>{
+       if(field==="body")return bodyMatches(hdr,term)!==(op==="notContains");
+       const all=field==="fullText",rec=field==="recipients"||all;
+       if(all||field==="subject")h.subject??=hdr.mime2DecodedSubject;
+       if(all||field==="author")h.author??=parseEncodedAddrHeader(hdr.author)[0]||"";
+       if(rec||field==="to")h.recipients??=parseEncodedAddrHeader(hdr.recipients,false);
+       if(rec||field==="cc")h.ccList??=parseEncodedAddrHeader(hdr.ccList,false);
+       if(rec||field==="bcc")h.bccList??=parseEncodedAddrHeader(hdr.bccList,false);
+       if(all)return (matchesHeader(h,field,"contains",term)||bodyMatches(hdr,term))!==(op==="notContains");
+       return matchesHeader(h,field,op,term);
+      };
+      if(rules.length&&!(q.and?rules.every(check):rules.some(check))){yield null;continue;}
+      const msgId=ext.messageManager._messageTracker?.getId?.(hdr)??ext.messageManager.convert(hdr).id;
+      yield {id:msgId,author:h.author??parseEncodedAddrHeader(hdr.author)[0]??"",subject:h.subject??hdr.mime2DecodedSubject,read:hdr.isRead,flagged:hdr.isFlagged,date,folder:{id,name:meta.name,path:meta.path}};
+     }
+    }catch{yield {retry:id};}
+    finally{for(const session of sessions.values())session.clearScopes();}
+    yield null;
+   }
+  }
+  function scanPage(input){
+   if(input){
+    cursor?.return();cursor=null;
+    if(input==="stop")return "";
+    cursor=scanFolders(JSON.parse(input));
+   }
+   const end=Date.now()+22,hits=[],retry=[];
+
+   while(cursor&&hits.length<300){
+    const {value,done}=cursor.next();
+    if(done){cursor=null;break;}
+    if(value?.retry)retry.push(value.retry);
+    else if(value)hits.push(value);
+    if(Date.now()>=end)break;
+   }
+   return JSON.stringify({hits,retry,done:!cursor});
+  }
+  context.callOnClose({close(){cursor?.return();cursor=null;}});
   return {classicBird:{
+   async searchPage(input){return scanPage(input);},
    async nativeImport(){const w=main();if(!w)throw Error("Open Thunderbird");w.focus();await w.toImport("addressBook");},
    async nativeContacts(){const w=main();if(!w)throw Error("Open Thunderbird");w.focus();w.openTab("addressBookTab");},
    onAction:new ExtensionCommon.EventManager({context,name:"classicBird.onAction",register(cb){fire=cb;return ()=>{fire=null;};}}).api(),

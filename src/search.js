@@ -15,27 +15,6 @@ const operators={
  starts:["zaczyna się od","starts with"],ends:["kończy się na","ends with"],
  empty:["jest puste","is empty"],present:["nie jest puste","is not empty"]
 };
-const unary=op=>op==="empty"||op==="present";
-function matchesHeader(h,field,op,term){
- const to=h.recipients||[],cc=h.ccList||[],bcc=h.bccList||[];
- const values=({author:[h.author],subject:[h.subject],to,cc,bcc,recipients:[...to,...cc,...bcc],
-  fullText:[h.subject,h.author,...to,...cc,...bcc]})[field]||[];
- const fold=s=>s.trim().normalize("NFC").toLowerCase();
- const target=fold(term);
- const nonempty=values.filter(x=>x?.trim());
- if(unary(op))return op==="empty"?!nonempty.length:!!nonempty.length;
- const match=nonempty.some(raw=>{
-  const v=fold(raw);
-  if(op==="contains"||op==="notContains")return v.includes(target);
-  const parts=[v];
-  if(!["subject","fullText"].includes(field)){
-   const address=v.match(/^(.*?)\s*<([^<>]+)>$/);
-   if(address)parts.push(address[1].replace(/^"|"$/g,"").trim(),address[2].trim());
-  }
-  return parts.some(part=>op==="starts"?part.startsWith(target):op==="ends"?part.endsWith(target):part===target);
- });
- return op==="notEquals"||op==="notContains"?!match:match;
-}
 function addRule(field="subject",value="",op="contains"){
  const operator=node("select",null,"operator");
  operator.setAttribute("aria-label",tr("Operator","Operator"));
@@ -132,7 +111,7 @@ function refreshProfile(){
  for(const id of ["clear","save","store","saved"])el(id).disabled=writing;
 }
 function clearResults(){
- if(run){const task=run;idle();abort(task.list);}
+ if(run){const task=run;idle();abort(task.list);if(task.fast)api.classicBird.searchPage("stop").catch(()=>{});}
  rows=[];page=0;terms=[];resetPreview();paint();status("");
 }
 function modified(){
@@ -317,14 +296,14 @@ function abort(id){
 }
 function cancel(){
  if(!run)return;
- const task=run;idle();abort(task.list);
+ const task=run;idle();abort(task.list);if(task.fast)api.classicBird.searchPage("stop").catch(()=>{});
  finishRows();status(tr("Wyszukiwanie zatrzymane","Search stopped"));
 }
 async function search(){
  if(run)return;
  const q=read();
  if(!valid(q))return;
- q.conditions=q.conditions.map(([k,v,op])=>[k,v.trim(),op]).filter(([,v,op])=>v||unary(op));
+ q.conditions=q.conditions.map(([k,v,op])=>[k,v.trim(),op||"contains"]).filter(([,v,op])=>v||unary(op));
  const base={folderId:q.ids,includeSubFolders:false,autoPaginationTimeout:350,messagesPerPage:250,returnMessageListId:true};
  for(const k of q.flags)base[k]=true;
  if(q.period==="custom"){
@@ -339,8 +318,38 @@ async function search(){
  try{
   // Stream only confirmed matches. For AND, store IDs until the final condition.
   const seen=new Set(),queries=q.conditions.length?q.conditions:[[]];
+  if(api.classicBird.searchPage&&!base.attachment){
+   const retry=new Set();
+   task.fast=true;
+   status(tr("Wyszukiwanie…","Searching…"));
+   try{
+    let request=JSON.stringify({ids:q.ids,conditions:q.conditions,and:q.and,unread:base.unread,flagged:base.flagged,from:+base.fromDate||-8640000000000000,to:+base.toDate||8640000000000000});
+    let last=0;
+    while(run===task){
+     const result=JSON.parse(await api.classicBird.searchPage(request));request="";
+     if(run!==task)return;
+     for(const id of result.retry)retry.add(id);
+     for(const h of result.hits){
+      if(seen.has(h.id))continue;
+      seen.add(h.id);h.date=new Date(h.date);
+      h.folderLabel=(folders.get(h.folder.id)?.account||"")+" · "+(h.folder.path||"");
+      rows.push(h);
+     }
+     if(result.done)break;
+     if(rows.length!==last){
+      if(last<(page+1)*PAGE)paint();else counters();
+      last=rows.length;
+     }
+    }
+    base.folderId=[...retry];
+   }catch{
+    if(run!==task)return;
+    api.classicBird.searchPage("stop").catch(()=>{});
+   }finally{task.fast=false;}
+  }
   let prior=null;
   for(const [n,condition] of queries.entries()){
+   if(!base.folderId.length)break;
    const collect=q.and&&n<queries.length-1,ids=collect?new Set():null;
    const label=tr("Warunek ","Condition ")+(n+1)+"/"+queries.length+"  ·  ";
    status(label+tr("Wyszukiwanie…","Searching…"));

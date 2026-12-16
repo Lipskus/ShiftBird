@@ -1,5 +1,7 @@
 # ShiftBird
 
+Kod w repozytorium · 1.3.1 · [Testy zgodności](docs/testing.md#continuous-compatibility)
+
 <p align="center">
   <a href="README.md">English</a> · <strong>Polski</strong> &nbsp; | &nbsp;
   <a href="#instalacja">Instalacja</a> · <a href="PRIVACY.md">Prywatność</a> · <a href="CONTRIBUTING.md">Kod i testy</a> · <a href="https://buycoffee.to/lipskus">Postaw mi kawę</a>

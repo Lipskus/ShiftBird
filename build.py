@@ -28,6 +28,7 @@ with ZipFile(tmp,'w') as z:
   if f.name=='native.js':
    assert data.count(b'/*CSS*/""')==data.count(b"/*ATTACHMENTS*/")==1
    data=data.replace(b'/*CSS*/""',json.dumps(css).encode())
+   data=data.replace(b"/*SEARCH_MATCH*/",(root/"search-match.js").read_bytes())
    data=data.replace(b"/*AI*/",(root/"ai/native.js").read_bytes())
    data=data.replace(b"/*HEADER*/",(root/"header.js").read_bytes())
    data=data.replace(b"/*THREAD*/",(root/"thread.js").read_bytes())

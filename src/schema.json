@@ -141,6 +141,17 @@
             "type": "string"
           }
         ]
+      },
+      {
+        "name": "searchPage",
+        "type": "function",
+        "async": true,
+        "parameters": [
+          {
+            "name": "input",
+            "type": "string"
+          }
+        ]
       }
     ],
     "events": [

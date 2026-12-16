@@ -277,6 +277,20 @@
      tag.dataset.format=({doc:"doc",docx:"doc",odt:"doc",xls:"xls",xlsx:"xls",ods:"xls",csv:"xls",ppt:"ppt",pptx:"ppt",odp:"ppt",zip:"zip","7z":"zip",rar:"zip",gz:"zip",pdf:"pdf",txt:"txt",eml:"eml"})[extName]||(imageType(x)?"image":"other");
      const details=make(d,"span","cbFileText");
      details.append(make(d,"b","",name(x,i)),make(d,"small","",size(x.size)));pick.append(tag,details);
+     pick.draggable=true;
+     pick.ondragstart=e=>{
+      e.stopPropagation();
+      const batch=(selected.has(i)?indices().filter(j=>selected.has(j)):[i]).map(j=>files[j]);
+      if(!e.dataTransfer||!batch.length||!batch.every(current)){e.preventDefault();return;}
+      try{
+       if(typeof w.setupDataTransfer==="function")w.setupDataTransfer(e,batch);
+       else{
+        const {DragUtils}=ChromeUtils.importESModule("moz-src:///comm/mail/modules/DragUtils.sys.mjs");
+        DragUtils.setupAttachmentDataTransfer(e,batch);
+       }
+       e.dataTransfer.effectAllowed="copy";
+      }catch{e.preventDefault();error();}
+     };
      pick.onclick=e=>{if(e.ctrlKey||e.metaKey){check.click();return;}if(e.detail<=1)preview(i).catch(error);};
      pick.ondblclick=()=>open(i).catch(error);
      pick.onkeydown=e=>{

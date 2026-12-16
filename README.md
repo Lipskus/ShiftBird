@@ -1,5 +1,7 @@
 # ShiftBird
 
+Development sources · 1.3.1 · [Compatibility checks](docs/testing.md#continuous-compatibility)
+
 **[Download ShiftBird 1.3.0 for Thunderbird](https://github.com/Lipskus/ShiftBird/raw/main/downloads/ShiftBird-1.3.0.xpi)** · [SHA-256](downloads/SHA256SUMS) · [Polski](README.pl.md) · [Buy me a coffee](https://buycoffee.to/lipskus)
 
 Read a conversation, find an earlier message and draft a reply without losing your place in Thunderbird. ShiftBird adds compact table and card views, private notes, reusable templates, cross-account search and an optional AI assistant.
@@ -77,6 +79,6 @@ node tests/ai.cjs
 python tests/cache.py
 ```
 
-The package is written to `dist/ShiftBird-1.3.0.xpi`. See [Testing](docs/testing.md) for Thunderbird and browser checks. The [license](LICENSE) is Mozilla Public License 2.0.
+The package is written to `dist/ShiftBird-1.3.1.xpi`. See [Testing](docs/testing.md) for Thunderbird and browser checks. The [license](LICENSE) is Mozilla Public License 2.0.
 
 Support · contact@sailman.eu

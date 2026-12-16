@@ -960,3 +960,4 @@ notification-message[value="remoteContent"],notification[value="remoteContent"]{
  padding-inline:6px!important;min-inline-size:28px;flex:none;
  & > span{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%)}
 }
+.cbPick *{pointer-events:none}.cbPick:active{cursor:grabbing}
