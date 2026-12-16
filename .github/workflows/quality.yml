@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['src/**','qa/**','tests/sink.py','tests/drag.py','tests/ai_restart*','.github/workflows/quality.yml']
+    paths: ['src/**','qa/**','tests/sink.py','tests/mailboxes.py','tests/accounts_driver.js','tests/search_profiles.py','ci/suites.py','tests/drag.py','tests/ai_restart*','.github/workflows/quality.yml']
   schedule:
     - cron: '4 7 * * 1'
 permissions:

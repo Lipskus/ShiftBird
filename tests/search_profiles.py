@@ -12,6 +12,10 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
  box=root/'Mail/Local Folders';box.mkdir(parents=True)
  prefs={'marionette.port':port,'ui.systemUsesDarkTheme':int(not light),'mail.rights.version':999,'mail.shell.checkDefaultClient':False,'mail.provider.enabled':False,'mail.accountmanager.accounts':'account1','mail.accountmanager.localfoldersserver':'server1','mail.accountmanager.defaultaccount':'account1','mail.account.account1.server':'server1','mail.server.server1.hostname':'Local Folders','mail.server.server1.userName':'nobody','mail.server.server1.type':'none','mail.server.server1.directory':str(box),'mail.server.server1.directory-rel':'[ProfD]Mail/Local Folders','mail.threadpane.listview':1,'mail.pane_config.dynamic':0,'mailnews.start_page.enabled':False,'datareporting.policy.dataSubmissionPolicyBypassNotification':True,'mail.biff.show_alert':False,'mailnews.default_view_flags':1,'mail.account.account1.identities':'id1','mail.identity.id1.useremail':'biuro@example.test','mail.identity.id1.fullName':'Biuro','mail.identity.id1.valid':True}
  (box/'Target').touch()
+ multi="--accounts" in sys.argv
+ if multi:
+  import mailboxes
+  mailboxes.configure(root,prefs)
  offline(prefs)
  (root/'user.js').write_text(''.join('user_pref('+json.dumps(k)+','+json.dumps(val)+');\n' for k,val in prefs.items()))
  with (box/'Marina').open('wb') as f:
@@ -61,7 +65,7 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
     data=z.read(name)
     if name=="search.html":data=data.replace(b'</body>',b'<script defer src="driver.js"></script></body>')
     dst.writestr(name,data)
-   dst.writestr("driver.js",Path("tests/search_driver.js").read_bytes())
+   dst.writestr("driver.js",Path("tests/accounts_driver.js" if multi else "tests/search_driver.js").read_bytes())
   addon=send("Addon:Install",path=str(pkg),temporary=True)["value"]
   time.sleep(2)
   js('t.switchToTab(t.tabInfo[0])');time.sleep(.6)
@@ -75,7 +79,14 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
     time.sleep(.15)
    print(titles)
    assert any("QA!PASS" in title for title in titles)
+  if multi:
+   for name in ("First","Second"):
+    js('const {MailServices}=ChromeUtils.importESModule("resource:///modules/MailServices.sys.mjs");const f=Array.from(MailServices.accounts.allServers).flatMap(s=>Array.from(s.rootFolder.subFolders)).find(x=>x.name==="'+name+'");if(!f)throw Error("missing folder");a.displayFolder(f.URI)')
+    time.sleep(.8)
+    assert js("return a.gDBView.rowCount")==1
+   js("Services.io.offline=true")
   f7()
+  if multi:js("Services.io.offline=false")
   f7()
   js('Array.from(Services.wm.getEnumerator(null)).find(v=>v.document.title.includes("QA!PASS")).close()')
   time.sleep(1)

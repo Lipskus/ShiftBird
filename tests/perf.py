@@ -23,7 +23,10 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
   for i in range(count):
    record=(f"From - Mon Dec 14 12:00:00 2026\r\nFrom: Alex <alex{i}@example.test>\r\nTo: Office <office@example.test>\r\nSubject: Booking {i}\r\nMessage-ID: <{i}@example.test>\r\nDate: Mon, 14 Dec 2026 10:00:00 +0100\r\nContent-Type: text/plain\r\n\r\nConfirmation {i}\r\n\r\n").encode()
    f.write(record);digest.update(record)
- if bench:(box/"Peer").write_bytes(record)
+ if bench:
+  peer=record.replace(b"Booking ",b"Unrelated ").replace(b"Message-ID: <",b"Message-ID: <peer-")
+  (box/"Peer").write_bytes(peer)
+  digest.update(peer)
  launch=time.monotonic()
  p=subprocess.Popen([v+'/thunderbird/thunderbird','-headless','-no-remote','-profile',str(root),'--marionette','--remote-allow-system-access'],env=dict(os.environ,MOZ_REMOTE_ALLOW_SYSTEM_ACCESS='1',MOZ_HEADLESS_WIDTH='1920',MOZ_HEADLESS_HEIGHT='1080'),stdout=open(v+'.log','w'),stderr=subprocess.STDOUT)
  try:
