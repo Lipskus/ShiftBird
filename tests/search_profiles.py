@@ -1,6 +1,6 @@
 """From the project directory run python tests/search_profiles.py 162.0 with Thunderbird unpacked under 162.0/thunderbird/ and the XPI in dist/."""
 from pathlib import Path
-from package_path import xpi, offline, connect_client
+from package_path import xpi, offline, connect_client, verify_network
 import tempfile,sys,time,json,base64,socket,subprocess,os
 from email.message import EmailMessage
 from email.policy import SMTP
@@ -55,6 +55,7 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
   send('Marionette:SetContext',value='chrome')
   def js(code):
    return send('WebDriver:ExecuteScript',script='const w=Services.wm.getMostRecentWindow("mail:3pane"),d=w.document,t=d.getElementById("tabmail"),a=t.currentAbout3Pane;'+code,args=[],newSandbox=True,sandbox='system')['value']
+  verify_network(js)
   def m(code):return js('const b=a.messageBrowser.contentWindow,m=b.document,h=m.querySelector("#messageHeader"),q=k=>m.querySelector(k);'+code)
   import zipfile
   pkg=root/'fixture.xpi'

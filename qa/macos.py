@@ -1,43 +1,33 @@
-"""Restrict a dedicated test process group, preserving the runner's desktop session."""
+"""Non-forwarding proxy for synthetic macOS profiles. No system policy changes."""
 from contextlib import contextmanager
 import os
 from pathlib import Path
-import re
-import subprocess as sp
-import sys
+import socketserver
+import threading
+
+class Reject(socketserver.StreamRequestHandler):
+    def handle(self):
+        self.connection.settimeout(4)
+        request=self.rfile.readline(2048)
+        # Discard URLs and headers. Only count the dedicated .invalid control.
+        if request.startswith(b"CONNECT shiftbird-control.invalid:443 "):
+            self.server.probes+=1
+        self.wfile.write(b"HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n")
 
 @contextmanager
 def isolated(binary):
     if os.getenv("SB_RUNNER_TYPE")!="github-hosted" or os.getenv("RUNNER_OS")!="macOS":
         raise RuntimeError("Only supported on disposable GitHub-hosted macOS")
-    def pf(*args,body=None):
-        proc=sp.run(["sudo","-n","/sbin/pfctl",*args],input=body,text=True,
-                    stdout=sp.PIPE,stderr=sp.STDOUT)
-        if proc.returncode:
-            raise RuntimeError(proc.stdout[:600])
-        return proc.stdout
-    # Keep the GUI identity. Set a distinct non-privileged effective group for test sockets.
-    import grp
-    gid=grp.getgrnam("_www").gr_gid
-    if gid==0 or gid==os.getgid() or os.getuid()==0:
-        raise RuntimeError("Invalid isolation group")
-    anchor="com.apple/shiftbird-"+str(os.getpid())
-    if 'anchor "com.apple/*"' not in pf("-sr"):
-        raise RuntimeError("No active scoped rule anchor")
-    token=None
-    try:
-        rules=f"block return out quick on ! lo0 proto {{ tcp udp }} from any to any user {os.getuid()} group {gid}\n"
-        pf("-a",anchor,"-f","-",body=rules)
-        enabled=pf("-E")
-        token=re.search(r"Token\s*:\s*(\d+)",enabled)
-        if "Enabled" not in pf("-si") or "block" not in pf("-a",anchor,"-sr"):
-            raise RuntimeError("External traffic restriction unavailable")
-        prefix=["sudo","-n","-u","#"+str(os.getuid()),"-g","#"+str(gid),"env","-i",
-                "PATH=/usr/bin:/bin:/usr/sbin:/sbin","HOME="+str(Path.home()),
-                "TMPDIR="+os.environ["TMPDIR"],"LANG=en_US.UTF-8","PYTHONUTF8=1","MOZ_CRASHREPORTER_DISABLE=1",
-                "SB_BINARY="+str(binary),"SHIFTBIRD_PROBE="+os.environ["SHIFTBIRD_PROBE"]]
-        sp.run(prefix+[sys.executable,"-c",f"import os;assert os.geteuid()=={os.getuid()} and os.getegid()=={gid}"],check=True)
-        yield prefix,Path.cwd()
-    finally:
-        pf("-a",anchor,"-F","rules")
-        if token:pf("-X",token.group(1))
+    with socketserver.ThreadingTCPServer(("127.0.0.1",0),Reject) as server:
+        server.daemon_threads=True
+        server.probes=0
+        threading.Thread(target=server.serve_forever,daemon=True).start()
+        os.environ["SB_DENY_PROXY"]=str(server.server_address[1])
+        try:
+            yield [],Path.cwd()
+            print("Local proxy negative controls",server.probes)
+            if server.probes<4:
+                raise RuntimeError("Proxy verification incomplete")
+        finally:
+            os.environ.pop("SB_DENY_PROXY",None)
+            server.shutdown()
