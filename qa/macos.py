@@ -23,6 +23,7 @@ def isolated(binary):
         server.probes=0
         threading.Thread(target=server.serve_forever,daemon=True).start()
         os.environ["SB_DENY_PROXY"]=str(server.server_address[1])
+        os.environ["SB_DESKTOP_UI"]="1"
         try:
             yield [],Path.cwd()
             print("Local proxy negative controls",server.probes)
@@ -30,4 +31,5 @@ def isolated(binary):
                 raise RuntimeError("Proxy verification incomplete")
         finally:
             os.environ.pop("SB_DENY_PROXY",None)
+            os.environ.pop("SB_DESKTOP_UI",None)
             server.shutdown()
