@@ -16,7 +16,7 @@ permissions:
 jobs:
   benchmark:
     runs-on: ubuntu-24.04
-    timeout-minutes: 155
+    timeout-minutes: 182
     strategy:
       fail-fast: false
       matrix:
@@ -38,8 +38,15 @@ jobs:
         run: |
           v=$(jq -r .version report/build.json)
           probe=$(jq -r 'if .compatibility_probe then 1 else 0 end' report/build.json)
-          for mode in --clean --enabled; do
-            timeout 720 bash ci/offline.sh env SB_COUNT="$SB_COUNT" SB_ITERATIONS="$SB_ITERATIONS" SHIFTBIRD_PROBE="$probe" python3 -u tests/perf.py "$v" --bench "$mode"
+          for round in 1 2; do
+            modes="--clean --enabled"
+            if [[ "$round" = 2 ]]; then modes="--enabled --clean"; fi
+            for mode in $modes; do
+              timeout 720 bash ci/offline.sh env SB_COUNT="$SB_COUNT" SB_ITERATIONS="$SB_ITERATIONS" SHIFTBIRD_PROBE="$probe" python3 -u tests/perf.py "$v" --bench "$mode"
+            done
+            for i in 0 1; do
+              mv "report/bench-$SB_COUNT-$i.json" "report/round-$round-$SB_COUNT-$i.json"
+            done
           done
           python3 qa/compare.py "$SB_COUNT" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Two-hour active soak
@@ -47,7 +54,6 @@ jobs:
         run: |
           v=$(jq -r .version report/build.json)
           probe=$(jq -r 'if .compatibility_probe then 1 else 0 end' report/build.json)
-          mv report/bench-50000-1.json report/paired-50000-1.json
           timeout 7800 bash ci/offline.sh env SB_COUNT=50000 SB_SECONDS=7200 SHIFTBIRD_PROBE="$probe" python3 -u tests/perf.py "$v" --bench
           mv report/bench-50000-1.json report/soak.json
       - name: Screen files

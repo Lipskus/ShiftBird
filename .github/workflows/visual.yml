@@ -5,7 +5,7 @@ on:
     - cron: '19 6 * * 1'
   push:
     branches: [main]
-    paths: ['src/**','qa/visual.py','tests/responsive.py','.github/workflows/visual.yml']
+    paths: ['src/**','qa/visual.py','qa/accessibility.py','tests/responsive.py','.github/workflows/visual.yml']
 permissions:
   contents: read
 jobs:
@@ -25,6 +25,7 @@ jobs:
           python3 -m venv .venv
           .venv/bin/pip install playwright==1.62.0 pillow
           .venv/bin/playwright install chromium --only-shell
+      - run: bash ci/offline.sh "$PWD/.venv/bin/python" qa/accessibility.py
       - run: bash ci/offline.sh "$PWD/.venv/bin/python" qa/visual.py
       - name: Screen files
         id: screen
