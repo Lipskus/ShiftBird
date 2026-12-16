@@ -20,7 +20,7 @@ async function openSettings(route){
    return;
   }catch{settingsTab=null;}
  }
- const suffix=["timeline","welcome","wizard"].includes(route)?"#"+route:"";
+ const suffix=["timeline","welcome","ai"].includes(route)?"#"+route:"";
  const win=await api.windows.getLastFocused({windowTypes:["normal"]});
  const tab=await api.tabs.create({windowId:win.id,url:path+suffix,active:true});
  settingsTab=tab.id;
@@ -43,6 +43,7 @@ async function showPanel(page,query=""){
    }catch{handles.delete(page);}
  }
  const search=page==="search";
+ if(search)initialQuery=query;
  const info=await api.windows.create({url:api.runtime.getURL(page+".html"),type:"popup",
    width:Math.min(screen.availWidth-20,search?1270:1440),height:Math.min(screen.availHeight-50,870)});
  handles.set(page,info.id);
@@ -51,7 +52,7 @@ api.windows.onRemoved.addListener(id=>{for(const [k,v] of handles)if(v===id)hand
 let initialQuery="";
 api.runtime.onMessage.addListener((msg,sender)=>{
  if(msg.type==="settingsReady"&&sender.tab&&sender.url?.split("#")[0]===api.runtime.getURL("options.html"))settingsTab=sender.tab.id;
- if(msg.type==="openOptions")return panel("options",msg.wizard?"wizard":"");
+ if(msg.type==="openOptions")return panel("options");
  if(msg.type==="templates")return panel("templates");
  if(msg.type==="initialQuery"){const value=initialQuery; initialQuery="";return Promise.resolve(value);}
 });
@@ -60,14 +61,14 @@ api.classicBird.onAction.addListener(async raw=>{
  try{
   switch(a.kind){
    case "ai":await aiRequest(a);break;
-   case "aiSettings":await api.tabs.create({url:api.runtime.getURL("ai/settings.html")});break;
-   case "manualColumns":await api.storage.local.set({manualColumns:true});break;
+   case "aiSettings":await panel("options","ai");break;
+   case "manualColumns":await safeLocal.set({manualColumns:true});break;
    case "note":{
     let ok=false;
     try{
      const key="note:"+a.key;
-     if(a.value)await api.storage.local.set({[key]:a.value});
-     else await api.storage.local.remove(key);
+     if(a.value)await safeLocal.set({[key]:a.value});
+     else await safeLocal.remove(key);
      ok=true;
     }finally{await api.classicBird.finishNote(a.key,ok);}
     break;
@@ -81,13 +82,13 @@ api.classicBird.onAction.addListener(async raw=>{
      const current=await prefs();
      if(current.nativeLayout)values.options={...current,nativeLayout:false,headerChoiceVersion:3,templateButtonVersion:1};
     }
-    await api.storage.local.set(values);
+    await safeLocal.set(values);
     break;
    }
    case "templates":case "contacts":await panel(a.kind);break;
-   case "usedTemplate":await api.storage.local.set({["used:"+a.id]:Date.now()});break;
+   case "usedTemplate":await safeLocal.set({["used:"+a.id]:Date.now()});break;
    case "settings":await panel("options",a.section);break;
-   case "search":initialQuery=a.scope?a:(a.query||"");await panel("search",initialQuery);break;
+   case "search":await panel("search",a.focusOnly||a.scope?a:(a.query||""));break;
    case "reply":{
     let tabId=-1;
     try{
@@ -101,32 +102,35 @@ api.classicBird.onAction.addListener(async raw=>{
 });
 async function setup(first=false){
  const o=await prefs();
- const {library}=await api.storage.local.get("library");
+ const {library}=await safeLocal.get("library");
  if(library)o.snippets=library.items;
  o.snippets=o.snippets.map(normalizeTemplate);
- if(first)o.privateNotes=Object.entries(await api.storage.local.get(null)).filter(([k,v])=>k.startsWith("note:")&&typeof v==="string").map(([k,v])=>[k.slice(5),v]);
- o.layoutChoice=(await api.storage.local.get("layoutChoice")).layoutChoice;
+ if(first)o.privateNotes=Object.entries(await safeLocal.get(null)).filter(([k,v])=>k.startsWith("note:")&&typeof v==="string").map(([k,v])=>[k.slice(5),v]);
+ o.layoutChoice=(await safeLocal.get("layoutChoice")).layoutChoice;
  o.lang=resolveLang(o);
  o.strings={...cbLanguages[o.lang],...aiStrings[o.lang]};
  o.names=Object.fromEntries(Object.entries(actions).map(([k,v])=>[k,translate(o.lang,...v)]));
- o.actionPlan=messageActions(o);
+ if(o.integration==="native"){
+  Object.assign(o,integrationPreset("native"),{tabs:"always",hideSpaces:false,showMenu:true,showFolder:true,showTools:false});
+ }
+ o.actionPlan=messageActions({...o,headBar:o.headBar&&o.replaceHeader});
  const c=await aiConfig();if(c.enabled)o.ai=c;
  await api.classicBird.configure(JSON.stringify(o));
 }
-api.storage.onChanged.addListener(ch=>{if(ch.options||ch.library||ch.assistant)setup().catch(console.error);});
+api.storage.onChanged.addListener(ch=>{if(ch.options||ch.library||ch.assistant)started.then(()=>setup()).catch(()=>console.error("ShiftBird settings unavailable"));});
 // Do not infer first installation from missing preferences on update.
 api.runtime.onInstalled.addListener(async details=>{
- const data=await api.storage.local.get(["welcomeSeen","options","layoutChoice"]);
+ const data=await safeLocal.get(["welcomeSeen","options","layoutChoice"]);
  if(details.reason==="update"&&!data.welcomeSeen&&!data.options){
   await started;
-  const options={...defaults,headerChoiceVersion:3,templateButtonVersion:1};
+  const options={...defaults,...integrationPreset("legacy"),headerChoiceVersion:3,templateButtonVersion:1};
   await api.classicBird.layout(data.layoutChoice?.mode||"bottom");
-  await api.storage.local.set({welcomeSeen:true,options});
+  await safeLocal.set({welcomeSeen:true,options});
   return;
  }
  if(details.reason!=="install"||data.welcomeSeen||data.options||data.layoutChoice)return;
- await api.storage.local.set({welcomeSeen:true});
+ await safeLocal.set({welcomeSeen:true,integrationVersion:2});
  await started;
  await panel("options","welcome");
 });
-const started=setup(true).catch(console.error);
+const started=safeLocal.migrate().then(()=>setup(true)).catch(()=>console.error("ShiftBird storage or startup error"));

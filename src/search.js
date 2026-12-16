@@ -1,5 +1,5 @@
 "use strict";
-const fields={subject:["Temat","Subject"],author:["Nadawca","From"],recipients:["Odbiorca","Recipients"],body:["Treść","Body"],fullText:["Cała wiadomość","Full text"]};
+const fields={to:["Do","To"],cc:["DW","Cc"],bcc:["UDW","Bcc"],subject:["Temat","Subject"],author:["Nadawca","From"],recipients:["Odbiorca","Recipients"],body:["Treść","Body"],fullText:["Cała wiadomość","Full text"]};
 const flags=["attachment","unread","flagged"];
 const folders=new Map(),groups=[],PAGE=100;
 let saved=[],rows=[],sort="date",direction=-1,page=0,current=-1,run=null,terms=[],token=0;
@@ -9,9 +9,50 @@ function error(e){
   tr("Wiadomość jest niedostępna. Ponów wyszukiwanie.","Message unavailable. Run the search again."):
   tr("Błąd: ","Error: ")+e.message);
 }
-function addRule(field="subject",value=""){
+const operators={
+ contains:["zawiera","contains"],notContains:["nie zawiera","does not contain"],
+ equals:["jest równe","equals"],notEquals:["nie jest równe","does not equal"],
+ starts:["zaczyna się od","starts with"],ends:["kończy się na","ends with"],
+ empty:["jest puste","is empty"],present:["nie jest puste","is not empty"]
+};
+const unary=op=>op==="empty"||op==="present";
+function matchesHeader(h,field,op,term){
+ const to=h.recipients||[],cc=h.ccList||[],bcc=h.bccList||[];
+ const values=({author:[h.author],subject:[h.subject],to,cc,bcc,recipients:[...to,...cc,...bcc],
+  fullText:[h.subject,h.author,...to,...cc,...bcc]})[field]||[];
+ const fold=s=>s.trim().normalize("NFC").toLowerCase();
+ const target=fold(term);
+ const nonempty=values.filter(x=>x?.trim());
+ if(unary(op))return op==="empty"?!nonempty.length:!!nonempty.length;
+ const match=nonempty.some(raw=>{
+  const v=fold(raw);
+  if(op==="contains"||op==="notContains")return v.includes(target);
+  const parts=[v];
+  if(!["subject","fullText"].includes(field)){
+   const address=v.match(/^(.*?)\s*<([^<>]+)>$/);
+   if(address)parts.push(address[1].replace(/^"|"$/g,"").trim(),address[2].trim());
+  }
+  return parts.some(part=>op==="starts"?part.startsWith(target):op==="ends"?part.endsWith(target):part===target);
+ });
+ return op==="notEquals"||op==="notContains"?!match:match;
+}
+function addRule(field="subject",value="",op="contains"){
+ const operator=node("select",null,"operator");
+ operator.setAttribute("aria-label",tr("Operator","Operator"));
+
  const row=node("div",null,"rule"),select=node("select"),text=node("input"),remove=node("button","×");
  for(const [k,v] of Object.entries(fields))select.add(new Option(tr(...v),k));
+ select.className="field";
+ function syncOperator(wanted){
+  const limited=["body","fullText"].includes(select.value);
+  operator.replaceChildren(...Object.entries(operators).filter(([key])=>!limited||["contains","notContains"].includes(key)).map(([key,l])=>new Option(tr(...l),key)));
+  operator.value=wanted;
+  if(!operator.value)operator.value="contains";
+  text.disabled=unary(operator.value);
+  text.placeholder=text.disabled?"—":tr("Wpisz tekst…","Enter text…");
+ }
+ select.onchange=()=>syncOperator(operator.value);
+ operator.onchange=()=>syncOperator(operator.value);
  select.value=field;text.value=value;text.type="search";text.maxLength=256;text.placeholder=tr("Wpisz tekst…","Enter text…");
  remove.type="button";remove.title=tr("Usuń warunek","Remove condition");
  select.setAttribute("aria-label",tr("Warunki wyszukiwania","Search criteria"));
@@ -19,10 +60,12 @@ function addRule(field="subject",value=""){
  remove.setAttribute("aria-label",remove.title);
  remove.onclick=()=>{
   const next=row.nextElementSibling||row.previousElementSibling;
-  if(next){row.remove();next.querySelector("input").focus();}
-  else{text.value="";text.focus();}
+  if(next){row.remove();(next.querySelector("input:enabled")||next.firstChild).focus();}
+  else{text.value="";syncOperator("contains");text.focus();}
+  modified();
  };
- row.append(select,node("span",tr("zawiera","contains"),"muted"),text,remove);el("conditions").append(row);
+ syncOperator(op);
+ row.append(select,operator,text,remove);el("conditions").append(row);
  return text;
 }
 function account(a){
@@ -47,13 +90,17 @@ function groupState(){
 }
 function checkAll(on){for(const {b} of folders.values())b.checked=on;groupState();}
 function read(){
- return {conditions:[...document.querySelectorAll(".rule")].map(r=>[r.firstChild.value,r.querySelector("input").value.trim()]).filter(x=>x[1]),
+ return {conditions:[...document.querySelectorAll(".rule")].map(r=>{
+  const op=r.querySelector(".operator").value;
+  const pair=[r.firstChild.value,unary(op)?"":r.querySelector("input").value];
+  return op==="contains"?pair:[...pair,op];
+ }),
   and:el("and").checked,ids:[...folders.keys()].filter(k=>folders.get(k).b.checked),
   flags:flags.filter(k=>el(k).checked),period:el("period").value,from:el("from").value,to:el("to").value,sub:el("sub").checked};
 }
 function load(q){
  el("conditions").replaceChildren();
- for(const [field,value] of q.conditions)addRule(field,value);
+ for(const [field,value,op] of q.conditions)addRule(field,value,op);
  if(!q.conditions.length)addRule();
  el("and").checked=q.and;el("or").checked=!q.and;el("sub").checked=q.sub;
  for(const k of flags)el(k).checked=q.flags.includes(k);
@@ -62,10 +109,122 @@ function load(q){
  const chosen=new Set(q.ids);for(const [id,{b}] of folders)b.checked=chosen.has(id);groupState();
  if(q.ids.some(id=>!folders.has(id)))status(tr("Część zapisanych folderów jest niedostępna.","Some saved folders are unavailable."));
 }
+let initial,baseline,active="",writing=false,remembering=Promise.resolve();
+function remember(){
+ const index=active;
+ remembering=remembering.then(()=>safeLocal.set({lastSearchProfile:index})).catch(error);
+}
+function nameKey(title){return title.trim().normalize("NFC").toLowerCase();}
 function menu(){
- el("saved").replaceChildren(new Option(tr("Zapisane kryteria","Saved criteria"),""));
- saved.forEach((s,i)=>el("saved").add(new Option(s.title,i)));
- el("drop").disabled=true;
+ const select=el("saved"),counts=new Map();
+ select.replaceChildren(new Option(tr("Nowy profil","New profile"),""));
+ saved.forEach(({title},i)=>{
+  const key=nameKey(title),n=(counts.get(key)||0)+1;
+  counts.set(key,n);select.add(new Option(n===1?title:title+" ("+n+")",String(i)));
+ });
+ select.value=active;
+}
+function refreshProfile(){
+ const dirty=JSON.stringify(read())!==baseline;
+ el("dirty").hidden=!dirty;
+ el("update").disabled=writing||!active||!dirty;
+ el("drop").disabled=el("restore").disabled=writing||!active;
+ for(const id of ["clear","save","store","saved"])el(id).disabled=writing;
+}
+function clearResults(){
+ if(run){const task=run;idle();abort(task.list);}
+ rows=[];page=0;terms=[];resetPreview();paint();status("");
+}
+function modified(){
+ fold(el("criteria").hidden);
+ if(rows.length||run)clearResults();
+ else status("");
+ refreshProfile();
+}
+function fold(on){
+ el("criteria").hidden=on;
+ el("fold").setAttribute("aria-expanded",String(!on));
+ el("fold").textContent=(on?"▸ ":"▾ ")+tr("Warunki wyszukiwania","Search criteria")+" ("+el("conditions").childElementCount+")";
+}
+function closeName(){
+ el("naming").hidden=true;el("title").value="";
+}
+function activate(index,query,rememberChoice=true){
+ clearResults();closeName();active=index;menu();
+ const q=query||saved[index]?.q||initial;
+ load(q);
+ baseline=JSON.stringify(read());
+ fold(false);refreshProfile();
+ el("conditions").scrollTop=el("search").scrollTop=0;
+ if(rememberChoice)remember();
+}
+function valid(q){
+ if(!q.ids.length){status(tr("Wybierz folder.","Select a folder."));return false;}
+ if(q.period==="custom"&&((!q.from&&!q.to)||(q.from&&q.to&&q.from>q.to)||el("from").validity.badInput||el("to").validity.badInput)){
+  fold(false);status(tr("Popraw zakres dat.","Check date range."));return false;
+ }
+ return true;
+}
+async function persist(action){
+ if(writing)return;
+ const q=read(),next=saved.slice();
+ let index=active;
+ if(action==="delete"){
+  if(!active||!confirm(tr("Usunąć zapisane kryteria?","Delete saved search?")))return;
+  next.splice(+active,1);index="";
+ }else{
+  if(!valid(q))return;
+  if(action==="create"){
+   const title=el("title").value.trim();
+   if(!title||saved.some(s=>nameKey(s.title)===nameKey(title))){
+    status(title?tr("Profil o tej nazwie już istnieje.","Profile name already in use."):tr("Podaj nazwę profilu.","Enter a profile name."));
+    el("title").select();return;
+   }
+   index=String(next.length);next.push({title,q});
+  }else if(active)next[+active]={...saved[+active],q};
+  else return;
+ }
+ writing=true;refreshProfile();
+ try{
+  await remembering;
+  await safeLocal.set({saved:next,lastSearchProfile:index});
+  saved=next;
+  if(action==="delete")activate("",null,false);
+  else{
+   active=index;baseline=JSON.stringify(q);menu();closeName();status(tr("Zapisano","Saved"));
+  }
+ }catch(e){error(e);}
+ finally{writing=false;refreshProfile();}
+}
+function setupProfiles(){
+ el("dirty").title=tr("Niezapisane zmiany","Unsaved changes");el("dirty").setAttribute("aria-label",el("dirty").title);
+ el("all").onclick=()=>{checkAll(true);modified();};
+ el("none").onclick=()=>{checkAll(false);modified();};
+ el("add").onclick=()=>{addRule("author").focus();modified();};
+ el("period").onchange=()=>el("range").hidden=el("period").value!=="custom";
+ el("fold").onclick=()=>fold(!el("criteria").hidden);
+ el("save").onclick=()=>{el("naming").hidden=false;el("title").focus();};
+ el("cancelName").onclick=()=>{closeName();el("save").focus();};
+ el("store").onclick=()=>persist("create");
+ el("update").onclick=()=>persist("update");
+ el("drop").onclick=()=>persist("delete");
+ el("restore").onclick=()=>activate(active);
+ el("saved").onchange=()=>activate(el("saved").value);
+ el("clear").onclick=()=>activate("");
+ el("clearResults").onclick=clearResults;
+ el("title").onkeydown=e=>{
+  if(e.isComposing)return;
+  if(e.key==="Enter"||e.key==="Escape"){
+   e.preventDefault();e.stopPropagation();
+   if(e.key==="Enter")persist("create");else el("cancelName").click();
+  }
+ };
+ document.addEventListener("input",e=>{
+  if(e.target.matches(".rule input"))modified();
+ });
+ document.addEventListener("change",e=>{
+  if(e.target.matches("#criteria select,#criteria input,aside input"))modified();
+ });
 }
 function mark(target,value){
  target.replaceChildren();
@@ -164,7 +323,8 @@ function cancel(){
 async function search(){
  if(run)return;
  const q=read();
- if(!q.ids.length){status(tr("Wybierz folder.","Select a folder."));return;}
+ if(!valid(q))return;
+ q.conditions=q.conditions.map(([k,v,op])=>[k,v.trim(),op]).filter(([,v,op])=>v||unary(op));
  const base={folderId:q.ids,includeSubFolders:false,autoPaginationTimeout:350,messagesPerPage:250,returnMessageListId:true};
  for(const k of q.flags)base[k]=true;
  if(q.period==="custom"){
@@ -174,23 +334,25 @@ async function search(){
  }else if(+q.period){const date=new Date();date.setDate(date.getDate()-Number(q.period));base.fromDate=date;}
  const task=run={list:null};
  el("go").disabled=true;el("stop").hidden=false;
- resetPreview();page=0;rows=[];terms=q.conditions.map(x=>x[1]);paint();
+ resetPreview();page=0;rows=[];terms=q.conditions.filter(x=>x[1]&&!x[2]?.startsWith("not")).map(x=>x[1]);paint();
  for(const b of document.querySelectorAll("[data-sort]"))b.textContent=tr(...b.dataset.t.split("|"));
  try{
   // Stream only confirmed matches. For AND, store IDs until the final condition.
-  const seen=new Set(),queries=q.conditions.length?q.conditions.map(([k,v])=>({[k]:v})):[{}];
+  const seen=new Set(),queries=q.conditions.length?q.conditions:[[]];
   let prior=null;
   for(const [n,condition] of queries.entries()){
    const collect=q.and&&n<queries.length-1,ids=collect?new Set():null;
    const label=tr("Warunek ","Condition ")+(n+1)+"/"+queries.length+"  ·  ";
    status(label+tr("Wyszukiwanie…","Searching…"));
-   // Thunderbird treats bare names as display names and full addresses as exact matches.
-   // Match decoded headers in batches. Full-text also needs the native body search.
-   const [field,term]=Object.entries(condition)[0]||[];
-   const needle=term?.toLowerCase();
-   const headers=["author","recipients","fullText"].includes(field);
-   for(const scan of field==="fullText"?[true,false]:[headers]){
-   task.list=await api.messages.query(scan?base:{...base,...condition});
+   const [field,term,op="contains"]=condition;
+   const body=field==="body"||field==="fullText";
+   // For a negative body search, exclude all positive hits before streaming
+   // the complement within the same folders, dates and flags.
+   const exclude=body&&op==="notContains"?new Set():null;
+   const passes=exclude?["exclude","remaining"]:field==="fullText"?["header","native"]:
+    field==="body"||field==="subject"&&op==="contains"?["native"]:["header"];
+   for(const pass of passes){
+   task.list=await api.messages.query(pass==="native"||pass==="exclude"?{...base,[field]:term}:base);
    if(run!==task){abort(task.list);return;}
    while(task.list){
     const part=await api.messages.continueList(task.list);
@@ -199,13 +361,9 @@ async function search(){
     const before=rows.length;
     for(const h of part.messages){
      if(prior&&!prior.has(h.id))continue;
-     if(scan){
-      const values=[];
-      if(field!=="recipients")values.push(h.author);
-      if(field!=="author")values.push(...h.recipients||[],...h.ccList||[],...h.bccList||[]);
-      if(field==="fullText")values.push(h.subject);
-      if(!values.some(v=>v&&v.toLowerCase().includes(needle)))continue;
-     }
+     if(pass==="exclude"){exclude.add(h.id);continue;}
+     if(pass==="remaining"&&(exclude.has(h.id)||field==="fullText"&&!matchesHeader(h,field,op,term)))continue;
+     if(pass==="header"&&field&&!matchesHeader(h,field,op,term))continue;
      if(collect){ids.add(h.id);continue;}
      if(seen.has(h.id))continue;
      seen.add(h.id);
@@ -227,21 +385,20 @@ async function search(){
  }catch(e){if(run===task){abort(task.list);finishRows();error(e);}}
  finally{if(run===task)idle();}
 }
-function incoming(query){
- if(query && typeof query==="object"){
-  if(run)cancel();
-  const {scope,account,folder,advanced,query:text}=query;
+function incoming(query,opening=false){
+ const text=typeof query==="string"?query:query?.query||"";
+ if(!query?.focusOnly&&(text||query?.scope==="selected"||opening&&!active&&query?.scope)){
+  const {scope,account,folder,advanced}=query;
   const ids=[];
   for(const [key,f] of folders){
-   if(scope==="folder"?key===folder:f.normal&&(scope==="all"||(scope==="account"&&account&&account===f.accountId)))ids.push(key);
+   if(scope==="folder"?key===folder:f.normal&&(!scope||scope==="all"||(scope==="account"&&account===f.accountId)))ids.push(key);
   }
-  load({conditions:[["fullText",text]],ids,and:true,flags:[],period:"0",from:"",to:"",sub:scope!=="folder"});
-  menu();rows=[];page=0;resetPreview();paint();status("");
+  activate("",{conditions:[["fullText",text]],ids,and:true,flags:[],period:"0",from:"",to:"",sub:scope!=="folder"},false);
   if(!ids.length){status(tr("Wybierz skrzynki lub foldery po lewej.","Select mailboxes or folders on the left."));return;}
-  if(text&&!advanced)search();else el("conditions").querySelector("input").focus();
-  return;
+  if(text&&!advanced){search();return;}
  }
- if(query&&!run){el("conditions").replaceChildren();addRule("fullText",query);search();}
+ if(!el("naming").hidden)el("title").focus();
+ else if(el("criteria").hidden)el("fold").focus();
  else el("conditions").querySelector("input")?.focus();
 }
 async function init(){
@@ -252,22 +409,12 @@ async function init(){
  }
  for(const a of await api.accounts.list(true))account(a);
  groupState();addRule();paint();
- const initial=read();saved=(await api.storage.local.get("saved")).saved||[];menu();
- el("all").onclick=()=>checkAll(true);el("none").onclick=()=>checkAll(false);
- el("add").onclick=()=>addRule("author").focus();
- el("period").onchange=()=>el("range").hidden=el("period").value!=="custom";
- el("save").onclick=()=>{el("naming").hidden=!el("naming").hidden;el("title").focus();};
- el("store").onclick=async()=>{
-  const title=el("title").value.trim();if(!title)return;
-  saved.push({title,q:read()});await api.storage.local.set({saved});menu();el("title").value="";el("naming").hidden=true;
- };
- el("drop").onclick=async()=>{
-  if(el("saved").value!==""&&confirm(tr("Usunąć zapisane kryteria?","Delete saved search?"))){
-   saved.splice(+el("saved").value,1);await api.storage.local.set({saved});menu();
-  }
- };
- el("saved").onchange=()=>{const v=el("saved").value;el("drop").disabled=v==="";if(v!=="")load(saved[+v].q);};
- el("clear").onclick=()=>{cancel();load(initial);menu();rows=[];page=0;resetPreview();paint();status("");};
+ initial=read();
+ const data=await safeLocal.get(["saved","lastSearchProfile"]);
+ saved=data.saved||[];
+ setupProfiles();
+ const index=String(data.lastSearchProfile??"");
+ activate(saved[index]?.q?index:"",null,false);
  el("next").onclick=()=>{page++;paint();preview(page*PAGE);};
  el("prev").onclick=()=>{page--;paint();preview(page*PAGE);};
  el("show").onclick=()=>api.classicBird.show(rows[current].id).catch(error);
@@ -284,7 +431,7 @@ async function init(){
   if(e.key==="Escape"){e.preventDefault();if(run)cancel();else window.close();}
  });
  api.runtime.onMessage.addListener(m=>{if(m.type==="focusSearch")incoming(m.query);});
- api.storage.onChanged.addListener(ch=>{if(ch.options)applyTheme(ch.options.newValue);});
- incoming(await api.runtime.sendMessage({type:"initialQuery"}));
+ api.storage.onChanged.addListener(ch=>{if(ch.options)prefs().then(applyTheme).catch(error);});
+ incoming(await api.runtime.sendMessage({type:"initialQuery"}),true);
 }
 init().catch(error);

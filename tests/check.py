@@ -10,13 +10,13 @@ with sync_playwright() as pw:
  errors=[]
  page.on('pageerror',lambda e: errors.append(str(e)))
  page.add_init_script("""window.data={};window.calls=[];window.browser={
- i18n:{getUILanguage:()=>"pl"},storage:{local:{get:async k=>data,set:async v=>Object.assign(data,v)},onChanged:{addListener(){}}},
+ i18n:{getUILanguage:()=>"pl"},storage:{local:{get:async k=>data,set:async v=>{for(const [k,x] of Object.entries(v))data[k]=x?.sbSealed?JSON.parse(x.sealed)[1]:x}},onChanged:{addListener(){}}},
  runtime:{connect:()=>({onMessage:{addListener(fn){window.layoutChanged=fn;}}}),onMessage:{addListener(){}},sendMessage:async()=>""},
  accounts:{list:async()=>[{name:"Demo",folders:[{id:"in",name:"Inbox",subFolders:[{name:"Sub",id:"sub"}]},{id:"bin",name:"Trash",type:"trash"}]}]},
  messages:{query:async q=>{calls.push(q);window.q=q;return "A"},
  continueList:async key=>({id:key==="A"?"B":null,messages:Array.from({length:65},(_,i)=>i+(key==="A"?1:66)).filter(i=>(!q.author||i%2===0)&&(!q.subject||i<=10)).map(i=>({id:i,author:i%2===0?"T":"B",subject:"Test "+i,date:new Date(2026,1,i),folder:{name:"Demo",path:"/Demo",id:"in"}}))}),
  listInlineTextParts:async()=>[{contentType:"text/plain",content:"<img src=x onerror=alert()>"}]},
- classicBird:{layout:async v=>{if(v==="view")return "table";if(v==="density")return "compact";if(v!=="current")window.layout=v;return window.layout||"bottom";},open:async (ids,index)=>{window.opened=ids[index]},show:async id=>{window.shown=id}}
+ classicBird:{protect:async(open,v)=>v,layout:async v=>{if(v==="customHeader")return "no";if(v==="view")return "table";if(v==="density")return "compact";if(v!=="current")window.layout=v;return window.layout||"bottom";},open:async (ids,index)=>{window.opened=ids[index]},show:async id=>{window.shown=id}}
  };""")
  def click(i): page.locator('#'+i).click()
  def count(n): page.wait_for_function('document.getElementById("count").textContent==="Wyniki ('+str(n)+')"')
@@ -45,7 +45,7 @@ with sync_playwright() as pw:
    ]});
  }""")
  for field,n in [('author',2),('recipients',1),('fullText',3)]:
-  click('clear');page.select_option('.rule select',field);page.fill('.rule input','alipski');click('go');count(n)
+  click('clear');page.select_option('.rule .field',field);page.fill('.rule input','alipski');click('go');count(n)
  print('OK: address substrings, recipient domains, mixed case, duplicate suppression.')
  # Delayed pages, cancellation and repeated IDs. An old operation must not touch the new one.
  page.evaluate("""() => {
@@ -69,6 +69,48 @@ with sync_playwright() as pw:
  assert page.inner_text('#count')=='Wyniki (1)' and 'Test 5' in page.inner_text('#subject')
  assert 'zakończone' in page.inner_text('#status')
  print('OK: partial results, duplicate IDs, cancellation, delayed page after new search.')
+ # Three saved rules, blank templates, keyboard save and duplicate names.
+ click('clear')
+ for i,(field,value) in enumerate([('subject','Rezerwacja'),('author','alicja'),('recipients','biuro')]):
+  if i:click('add')
+  page.locator('.rule .field').nth(i).select_option(field)
+  page.locator('.rule input').nth(i).fill(value)
+ click('or');click('sub');click('flagged');page.select_option('#period','custom')
+ page.fill('#from','2026-01-01');page.fill('#to','2026-12-31')
+ state=page.evaluate('read()')
+ before=page.evaluate('calls.length')
+ click('save');page.fill('#title','Rezerwacje');page.press('#title','Enter')
+ page.wait_for_function('el("saved").value==="1"')
+ assert page.evaluate('data.saved[1].q')==state and page.evaluate('calls.length')==before
+ click('save');page.fill('#title','  REZERWACJE ');click('store')
+ assert page.evaluate('data.saved.length===2') and page.is_visible('#naming')
+ page.press('#title','Escape')
+ for w,h in [(1270,870),(1050,680),(880,560),(680,570)]:
+  page.set_viewport_size(dict(width=w,height=h))
+  assert page.evaluate('["search","conditions"].every(k=>el(k).scrollHeight<=el(k).clientHeight+1)&&document.body.scrollWidth<=innerWidth')
+ page.set_viewport_size(dict(width=1250,height=830))
+ click('fold');assert not page.is_visible('#conditions')
+ click('fold');page.locator('.rule button').last.click()
+ assert page.is_visible('#dirty') and page.is_enabled('#update')
+ click('restore');assert page.evaluate('read()')==state
+ click('none');click('update')
+ assert 'Wybierz' in page.inner_text('#status') and page.evaluate('data.saved[1].q')==state
+ click('restore');page.fill('#to','2025-01-01');click('update')
+ assert 'zakres' in page.inner_text('#status') and page.evaluate('data.saved[1].q')==state
+ click('restore');page.locator('.rule input').last.fill('');click('update')
+ click('clear');page.select_option('#saved','1')
+ assert page.evaluate('read().conditions')==state['conditions'][:2]+[['recipients','']]
+ page.evaluate('''()=>{
+  browser.messages.query=()=>new Promise(resolve=>window.release=()=>resolve('delayed'));
+  browser.messages.abortList=async id=>window.aborted=id;
+ }''')
+ click('go');page.wait_for_function('!!window.release')
+ page.select_option('#saved','0');page.evaluate('release()')
+ page.wait_for_function('window.aborted==="delayed"')
+ assert page.evaluate('!run && rows.length===0 && !el("subject").textContent')
+ page.once('dialog',lambda dialog:dialog.accept())
+ click('drop');assert page.evaluate('data.saved.length===1 && data.saved[0].title==="Rezerwacje"')
+ print('OK: profile restore, dirty state, empty fields, keyboard, validation, resize, late response, delete.')
  page.goto((root/'src/options.html').as_uri())
  page.wait_for_selector('#nav1')
  # Toolbar and reading preview must agree for standard and custom selections.
@@ -96,6 +138,17 @@ with sync_playwright() as pw:
  assert page.inner_text('#coffee')=='Postaw mi kawę'
  page.click('#coffee')
  assert page.evaluate("window.coffeeURL")=="https://buycoffee.to/lipskus"
+ assert page.is_checked('input[name=integration][value=shiftbird]')
+ page.click('#integrationMore')
+ assert page.is_checked('#keepExtensions') and page.is_checked('#hideDuplicates')
+ page.click('input[name=integration][value=shiftbird]')
+ assert all(page.is_checked('#'+k) for k in ('replaceMain','replaceHeader','replaceCompose','replaceReader'))
+ page.click('#replaceCompose')
+ assert not page.is_checked('#replaceCompose')
+ page.click('#restoreNative')
+ assert page.is_checked('input[name=integration][value=native]') and page.is_disabled('#replaceHeader')
+ page.click('input[name=integration][value=hybrid]')
+ assert not page.is_checked('#replaceMain') and not page.is_checked('#replaceReader')
  page.select_option('#lang','en')
  assert page.inner_text('#coffee')=='Buy me a coffee'
  page.evaluate("()=>{window.browser.windows.openDefaultBrowser=async()=>{throw Error('offline')}}")
@@ -140,4 +193,40 @@ with sync_playwright() as pw:
  assert not errors,errors
  print('OK: pagination, folders, preview, navigation, AND/OR, flags, saved criteria, validation, preferences, snippets.')
 
+ page.goto((root/'src/options.html').as_uri());click('sbAssistant')
+ page.evaluate("""() => {
+   browser.permissions={request:async()=>true,getAll:async()=>({origins:[]})};
+   browser.runtime.sendMessage=async m=>{
+     if(m.type==='ai-test')return {models:['model-a','model-b']};
+     if(m.type==='ai-save'){window.stored=m.config;return {remembered:false};}
+   };
+ }""")
+ page.select_option('#provider',index=3)
+ click('test')
+ page.select_option('#models','model-b')
+ assert page.input_value('#model')=='model-b'
+ click('nav1');click('sbAssistant');assert page.input_value('#model')=='model-b'
+ click('enabled')
+ page.locator('#aiTabs button').nth(1).click()
+ click('reviewFirst')
+ page.locator('#aiTabs button').nth(2).click()
+ click('aiAdd');click('aiSave')
+ assert page.locator('#text').evaluate('e=>e===document.activeElement')
+ page.select_option('#scope','write')
+ assert page.locator('#vars button').nth(3).is_disabled()
+ page.fill('#text','test {{message}}')
+ click('aiSave')
+ page.wait_for_function('window.stored?.model==="model-b" && window.stored.reviewFirst && window.stored.prompts[0].scope==="write"')
+ page.set_input_files('#file',{'name':'bad.json','mimeType':'application/json','buffer':b'{}'})
+ page.wait_for_function('document.querySelector("#aiStatus").textContent.includes("plik")')
+ assert page.input_value('#text')=='test {{message}}'
+ page.locator('#aiTabs button').first.click()
+ page.fill('#key','test-key')
+ page.fill('#url','https://server.example.test/v1')
+ assert page.input_value('#key')==page.input_value('#model')=='' and page.is_disabled('#models')
+ assert page.locator('#provider').evaluate('e=>e.selectedIndex')==0
+ page.fill('#timeout','1');click('aiSave')
+ assert page.locator('#timeout').evaluate('e=>e===document.activeElement')
+ assert not errors,errors
+ print('AI settings OK')
  br.close()

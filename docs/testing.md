@@ -2,6 +2,18 @@
 
 Build the XPI using the commands in the [README](../README.md). Run tests from the project root. Use disposable profiles in an isolated test environment.
 
+## Search profiles
+
+Run `python tests/search_profiles.py 162.0` and repeat with `153.9.0esr`. The test adds a temporary driver to a copy of the XPI in a disposable profile. It saves three criteria, switches profiles, runs a real local search, presses F7 again and reopens the finder. The browser checks in `tests/check.py` also exercise empty fields, validation, delayed results, restoration, keyboard input and narrow layouts.
+
+## Toolbar integration
+
+Run `node tests/integration-prefs.cjs` to check first run and migration from earlier defaults. The temporary Thunderbird test driver skips the first-run wizard and inserts deliberately overlapping, clipped and duplicate controls to verify the diagnostic report.
+
+Run `python tests/integration.py 162.0` and repeat with `--custom` to seed a Thunderbird header preference. Repeat with `153.9.0esr`. The test adds a click driver to a temporary copy of the options page. It switches modes with a reader and compose window open, inserts simulated toolbar buttons, restores native controls, and checks cleanup after uninstall.
+
+Use `EXPECT_LEGACY=1 BASELINE_XPI=/path/to/ShiftBird-1.1.4.xpi python tests/upgrade.py 162.0 smart` for the same-ID upgrade check. The baseline uses a seeded toolbar selection.
+
 ## Browser checks
 
 Install Python Playwright and its Chromium browser, or set CHROMIUM to a compatible executable. These checks use simulated accounts and APIs.
@@ -85,10 +97,14 @@ Run PYTHONPATH=tests python native106.py 162.0 smart and repeat with 153.9.0esr.
 
 ## 1.1.0 checks
 
-From the project directory build with `python build.py`. Use `node tests/ai.cjs` for masking, token estimate rejection, error codes, cancellation, timeout, and response format. Run `PYTHONPATH=tests python ai-run.py 153.9.0esr smart` or `AI_EN=1 PYTHONPATH=tests python ai-run.py 162.0 smart`. These use disposable profiles, a temporary extension install and a local simulation of GET /models and streaming POST /chat/completions. The fixture accepts the temporary profile’s localhost permission prompt. It disables remote extension pages for Marionette access, which may cause a browser global warning on the initial welcome page. The AI settings page is opened directly by the harness. Run normal installation checks with default process settings separately. All sample email and generated responses are synthetic. No external model or account is required. The tests do not establish output quality, real provider compatibility or Windows UI behavior.
+Run `python build.py` and `node tests/ai.cjs` to check masking, token estimates, error handling, cancellation and response formats. See the restart checks below for the integrated settings page.
 
 ## 1.1.1 checks
 
 Run `python tests/date_ui.py 162.0 smart` and repeat with 153.9.0esr on a Polish installation. The date popup must contain only the date title and three time rows. The fixture checks hit targets, second-free compact formatting, date details, a five-second interval, missing Received, focus after Escape, the star and the conversation cards. The old steps106 and steps108 entry points now run this regression suite.
 
 Use `python tests/responsive.py` with Playwright and CHROMIUM set to the Chromium executable. The layout matrix includes all three AI settings tabs. Run `python tests/languages.py` for preview changes and empty prompt controls. Test data are synthetic.
+
+## Settings and migration checks
+
+Run python tests/ai_restart.py 162.0 and repeat with 153.9.0esr on Linux. Use disposable profiles only. The driver installs a test copy in two consecutive application processes. It checks legacy migration, settings, synthetic credentials, Unicode prompts and a saved model list. The file scan looks for a synthetic UTF-8 and UTF-16LE marker in files below 64 MB. This cannot exclude compressed records, old database pages, backups or server logs. Model discovery and permission responses in tests/check.py are simulated.

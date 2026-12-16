@@ -1,6 +1,58 @@
 "use strict";
 const api=browser;
-const defaults={actionLayout:"smart",datePlace:"inline",smartThreads:true,threadView:"cards",threadAvatar:true,stripe:true,faceSize:"36",faces:false,showMail:false,lines:true,counts:true,history:true,sentItems:false,latest:false,quotes:false,headerFace:true,recipients:true,multi:true,headBar:true,searchPlace:"top",showTools:true,showMenu:true,showFolder:true,spacing:false,widths:{},density:"compact",expandUnread:false,avatars:true,excerpt:true,cardTags:true,atCursor:true,confirmTemplate:false,headerButtons:"auto",timeSent:true,timeReceived:true,timeDifference:true,timeZone:false,theme:"system",lang:"auto",tabSwitcher:false,tabs:"auto",compact:true,balanceColumns:true,darkText:false,compactHeader:false,hideSpaces:false,classic:true,quick:true,labels:true,rememberLayout:true,rememberSizes:true,doubleClick:true,
+// Only the privileged adapter can use Thunderbird's profile encryption service.
+// Clear identifiers for notes may include sender and subject: hash before indexing.
+const safeLocal=(()=>{
+ const local=api.storage?.local;
+ const privateKey=k=>["library","saved","assistant","options","importUndo","aiSecret"].includes(k)||k.startsWith("map:")||k.startsWith("note:");
+ async function index(k){
+  if(!k.startsWith("note:"))return k;
+  const bytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(k));
+  return "noteHash:"+Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,"0")).join("");
+ }
+ async function write(values){
+  const out={};
+  for(const [k,v] of Object.entries(values)){
+   if(!privateKey(k)){out[k]=v;continue;}
+   const name=await index(k);
+   const sealed=await api.classicBird.protect(false,JSON.stringify([k,v]));
+   if(!sealed)throw Error("ShiftBird storage locked");
+   out[name]={sbSealed:1,sealed};
+  }
+  await local.set(out);
+ }
+ async function read(keys){
+  const lookup=typeof keys==="string"?await index(keys):Array.isArray(keys)?await Promise.all(keys.map(index)):keys;
+  const data=await local.get(lookup),out={};
+  for(const [name,v] of Object.entries(data)){
+   if(!v?.sbSealed){out[name]=v;continue;}
+   const [key,value]=JSON.parse(await api.classicBird.protect(true,v.sealed));
+   if(await index(key)!==name)throw Error("ShiftBird storage mismatch");
+   out[key]=value;
+  }
+  return out;
+ }
+ async function migrate(){
+  const raw=await local.get(null),old={};
+  for(const [k,v] of Object.entries(raw)){
+   if(privateKey(k)&&!v?.sbSealed&&(!k.startsWith("note:")||!raw[await index(k)]))old[k]=v;
+  }
+  if(Object.keys(old).length)await write(old);
+  const keys=Object.keys(raw).filter(k=>k.startsWith("note:"));
+  if(keys.length)await local.remove(keys);
+ }
+ return {get:read,set:write,remove:async k=>local.remove(await index(k)),migrate};
+})();
+
+// These presets control only the live chrome. Never write Thunderbird toolbar sets.
+const integrations={
+ hybrid:{hideDuplicates:true,keepExtensions:true,replaceMain:false,replaceReader:false,replaceCompose:false,replaceHeader:true},
+ shiftbird:{hideDuplicates:true,keepExtensions:true,replaceMain:true,replaceReader:true,replaceCompose:true,replaceHeader:true},
+ native:{hideDuplicates:false,keepExtensions:true,replaceMain:false,replaceReader:false,replaceCompose:false,replaceHeader:false},
+ legacy:{hideDuplicates:false,keepExtensions:false,replaceMain:false,replaceReader:true,replaceCompose:true,replaceHeader:true}
+};
+const integrationPreset=integration=>({integration,...integrations[integration]});
+const defaults={...integrationPreset("shiftbird"),actionLayout:"smart",datePlace:"inline",smartThreads:true,threadView:"cards",threadAvatar:true,stripe:true,faceSize:"36",faces:false,showMail:false,lines:true,counts:true,history:true,sentItems:false,latest:false,quotes:false,headerFace:true,recipients:true,multi:true,headBar:true,searchPlace:"top",showTools:true,showMenu:true,showFolder:true,spacing:false,widths:{},density:"compact",expandUnread:false,avatars:true,excerpt:true,cardTags:true,atCursor:true,confirmTemplate:false,headerButtons:"auto",timeSent:true,timeReceived:true,timeDifference:true,timeZone:false,theme:"system",lang:"auto",tabSwitcher:false,tabs:"auto",compact:true,balanceColumns:true,darkText:false,compactHeader:false,hideSpaces:false,classic:true,quick:true,labels:true,rememberLayout:true,rememberSizes:true,doubleClick:true,
   buttons:["get","new","reply","all","forward","archive","fileTo","delete","spam","contacts","templates","filters"],
   snippets:[]};
 const actions={
@@ -34,8 +86,13 @@ const resolveLang=o=>{
 function translate(code,pl,en){
  return code==="pl"?pl:cbLanguages[code]?.[pl]??en??cbLanguages.en[pl]??pl;
 }
+const hasCustomHeader=async()=>await api.classicBird?.layout?.("customHeader")==="yes";
 const prefs=async()=>{
- const {options:saved={},manualColumns=false}=await api.storage.local.get(["options","manualColumns"]);
+ const {options:saved={},manualColumns=false,welcomeSeen=false,integrationVersion}=await safeLocal.get(["options","manualColumns","welcomeSeen","integrationVersion"]);
+ const previous=!saved.integration&&!integrationVersion&&(welcomeSeen||Object.keys(saved).length);
+ // 1.2.0 users who skipped setup have no stored mode. Keep their Hybrid layout.
+ const skipped120=!saved.integration&&integrationVersion===1;
+ const customHeader=skipped120&&await hasCustomHeader();
  // RC2 saved the default compact layout even when changing unrelated options.
  // Start with full details once. Future explicit choices survive restarts.
  if(saved.buttons&&!saved.templateButtonVersion&&saved.buttons.includes("contacts")&&!saved.buttons.includes("templates")){
@@ -48,7 +105,7 @@ const prefs=async()=>{
    saved.order=[...saved.order];saved.order.splice(saved.order.indexOf("archive")+1,0,"fileTo");
   }
  }
- return {...defaults,...(!Object.keys(saved).length?{nativeLayout:true,nativeList:true,nativeDensity:true}:{}),...saved,density:saved.density||(saved.compact===false?"standard":"compact"),balanceColumns:!manualColumns,compactHeader:saved.headerChoiceVersion===3&&!!saved.compactHeader};
+ return {...defaults,...(skipped120?integrationPreset("hybrid"):{}),...(previous?integrationPreset("legacy"):{}),...(!Object.keys(saved).length?{nativeLayout:true,nativeList:true,nativeDensity:true}:{}),...(customHeader?{replaceHeader:false}:{}),...saved,density:saved.density||(saved.compact===false?"standard":"compact"),balanceColumns:!manualColumns,compactHeader:saved.headerChoiceVersion===3&&!!saved.compactHeader};
 };
 let lang="pl";
 function tr(pl,en){return translate(lang,pl,en);}

@@ -7,9 +7,29 @@
 
 ShiftBird przywraca w Thunderbirdzie klasyczny układ poczty z gęstą listą wiadomości. Dopisz prywatną notatkę do maila, wstaw gotową odpowiedź i porównaj duplikaty kontaktów przed zapisaniem ich w książce adresowej.
 
-**[Pobierz ShiftBird 1.1.4](https://github.com/Lipskus/ShiftBird/raw/main/downloads/ShiftBird-1.1.4.xpi)** · [SHA-256](downloads/SHA256SUMS) · [Konfiguracja asystenta AI](docs/assistant.md) · Thunderbird 153–162
+**[Pobierz ShiftBird 1.3.0](https://github.com/Lipskus/ShiftBird/raw/main/downloads/ShiftBird-1.3.0.xpi)** · [SHA-256](downloads/SHA256SUMS) · [Konfiguracja asystenta AI](docs/assistant.md) · Thunderbird 153–162
 
 [![Lista wiadomości i podgląd dolny](docs/images/promo-bottom.png)](docs/images/promo-bottom.png)
+
+**Przed aktualizacją do 1.3.0** zamknij Thunderbirda i skopiuj cały profil. ShiftBird zaszyfruje zapisane notatki, szablony, profile wyszukiwania i ustawienia AI. Starsze wersje dodatku nie odczytają tych danych po migracji.
+
+## Profile wyszukiwania
+
+Możesz osobno przeszukiwać pola **Do**, **DW** i **UDW**. Aby znaleźć wiadomości od klientów, pomijając korespondencję wewnętrzną, wybierz **Nadawca → nie zawiera** i wpisz własną domenę z prefiksem @.
+
+![Wyszukiwanie z trzema warunkami](docs/images/search.png)
+
+Naciśnij **F7**, wybierz foldery i dodaj warunki. Kliknij **Zapisz jako…**, wpisz nazwę i zatwierdź Enterem. Wybrany profil wraca przy następnym otwarciu przez F7. Ponowne F7 w trakcie pracy zachowuje także niezapisane zmiany. Zamknięcie okna zachowuje wyłącznie zapisane wartości.
+
+Gwiazdka przy profilu oznacza niezapisane zmiany. **Zapisz zmiany** aktualizuje bieżący profil. **Przywróć** odtwarza jego zapisane kryteria. **Nowy** otwiera pusty formularz. **Wyczyść wyniki** pozostawia warunki. Puste pola można zapisać jako szablon. Wyszukiwanie je pomija. Wybór profilu zatrzymuje poprzednie zapytanie. Kliknij **Szukaj**, żeby wykonać nowe.
+
+## Integracja z Thunderbirdem
+
+W wersji 1.3.0 otwórz **Ustawienia → Wygląd i zachowanie → Integracja z Thunderbirdem**. Nowa instalacja uruchamia pełny tryb ShiftBird i otwiera kreator. Pominięcie kreatora zachowuje pełny tryb, a aktualizacja zachowuje dotychczasowy układ. Tryb hybrydowy pozwala zachować własne przyciski i wcześniej dostosowany nagłówek.
+
+Wybierz **Sprawdź interfejs**, aby przetestować bieżący układ. Test na chwilę otworzy kartę poczty i wróci do ustawień. Sprawdza widoczne paski w otwartych oknach. Ukrycie przycisków innych rozszerzeń pozostawia te rozszerzenia aktywne.
+
+Tryb **ShiftBird** przejmuje układ pasków i nagłówka. Tryb **Natywny** zachowuje układ Thunderbirda. Aby do niego wrócić, kliknij **Przywróć paski i nagłówek Thunderbirda**, a następnie **Zapisz ustawienia**. Ustawienia listy, gęstości i położenia podglądu są niezależne. W trybie natywnym ustawienia dodatku otworzysz w menedżerze dodatków, a wyszukiwanie zaawansowane klawiszem F7.
 
 ## Praca ze skrzynką
 
@@ -27,6 +47,10 @@ ShiftBird przywraca w Thunderbirdzie klasyczny układ poczty z gęstą listą wi
 Kliknij datę w nagłówku, aby sprawdzić czas wysłania, odbioru i różnicę między nimi. Kreska oznacza, że brakuje wiarygodnych danych. W wąskim panelu etykiety przycisków ustępują miejsca ikonom.
 
 ## Opcjonalny asystent AI
+
+Otwórz **Ustawienia → ShiftBird AI**. Połączenie, prywatność i własne polecenia znajdziesz w tym samym panelu. Zapisz zmiany po wybraniu modelu. Klucz API domyślnie działa przez jedną sesję. Możesz włączyć jego szyfrowane przechowywanie.
+
+![Ustawienia połączenia AI](docs/images/ai-config.png)
 
 Streść korespondencję, wyodrębnij zadania, przygotuj odpowiedź lub popraw zaznaczony tekst. Przy analizie wiadomości możesz zostawić pole polecenia puste. Wynik pojawi się pod formularzem. Sprawdź go przed wstawieniem do szkicu.
 
@@ -69,16 +93,16 @@ Polski · English · Deutsch · Français · Español · Italiano · Português 
 
 ## Pliki i testy
 
-[Kod źródłowy](https://github.com/Lipskus/ShiftBird/raw/main/downloads/ShiftBird-1.1.4-source.zip) · [Zrzuty ekranu i ikony](https://github.com/Lipskus/ShiftBird/raw/main/downloads/ShiftBird-1.1.4-Store-Images.zip) · [Historia zmian](CHANGELOG.md)
+[Kod źródłowy](https://github.com/Lipskus/ShiftBird/raw/main/downloads/ShiftBird-1.3.0-source.zip) · [Zrzuty ekranu po angielsku](docs/images) · [Historia zmian](CHANGELOG.md)
 
-Wersję 1.1.4 sprawdzono na Linuksie w Thunderbirdzie 153.9.0 ESR i 162.0. Testy na Windowsie pozostają do wykonania. Angielskie zrzuty pokazują fikcyjną korespondencję i odpowiedź symulatora API.
+Wersję 1.3.0 sprawdzono na Linuksie w Thunderbirdzie 153.9.0 ESR i 162.0. Testy na Windowsie pozostają do wykonania. Angielskie zrzuty pokazują fikcyjną korespondencję i odpowiedź symulatora API.
 
 ## Instalacja
 
 **Zmiana identyfikatora w 1.0.3** — Thunderbird traktuje `{565b5f33-1ed0-4c2e-95d2-6235940dd277}` jako osobny dodatek. Zrób kopię profilu i wyłącz wcześniejszą wersję przed instalacją. Ustawienia, szablony i notatki nie przeniosą się automatycznie. Zachowaj wyłączoną poprzednią wersję do czasu skopiowania potrzebnych danych.
 
 1. Sprawdź wersję programu w menu **Pomoc → O programie Thunderbird**. Zapisz szkice i wykonaj kopię profilu.
-2. Pobierz [ShiftBird-1.1.4.xpi](https://github.com/Lipskus/ShiftBird/raw/main/downloads/ShiftBird-1.1.4.xpi) i pozostaw go bez rozpakowywania.
+2. Pobierz [ShiftBird-1.3.0.xpi](https://github.com/Lipskus/ShiftBird/raw/main/downloads/ShiftBird-1.3.0.xpi) i pozostaw go bez rozpakowywania.
 3. Otwórz **Dodatki i motywy → Rozszerzenia → ⚙ → Zainstaluj dodatek z pliku…** i wskaż pobrany plik.
 4. Przejrzyj [uprawnienia](PRIVACY.md) i potwierdź instalację. W ustawieniach ShiftBird wybierz układ i przyciski paska narzędzi.
 

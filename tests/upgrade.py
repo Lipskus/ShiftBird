@@ -82,6 +82,7 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
     time.sleep(.5)
    else:
     assert js('return t.tabInfo.length===1 && d.querySelectorAll("#cbBar").length===1 && d.querySelector(".cbBrand").textContent.includes("ShiftBird") && !!d.querySelector("#cbBar>[data-action=forward]")&&!d.querySelector("#cbBar>[data-action=archive]")')
+    if old!=pkg and os.getenv("EXPECT_LEGACY"):assert js('return d.documentElement.hasAttribute("cb-legacy-tools")')
     print("Upgrade OK")
  finally:
   try:send('Marionette:Quit',flags=['eForceQuit']);p.wait(timeout=4)

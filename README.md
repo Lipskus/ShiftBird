@@ -1,6 +1,6 @@
 # ShiftBird
 
-**[Download ShiftBird 1.1.4 for Thunderbird](https://github.com/Lipskus/ShiftBird/raw/main/downloads/ShiftBird-1.1.4.xpi)** · [SHA-256](downloads/SHA256SUMS) · [Polski](README.pl.md) · [Buy me a coffee](https://buycoffee.to/lipskus)
+**[Download ShiftBird 1.3.0 for Thunderbird](https://github.com/Lipskus/ShiftBird/raw/main/downloads/ShiftBird-1.3.0.xpi)** · [SHA-256](downloads/SHA256SUMS) · [Polski](README.pl.md) · [Buy me a coffee](https://buycoffee.to/lipskus)
 
 Read a conversation, find an earlier message and draft a reply without losing your place in Thunderbird. ShiftBird adds compact table and card views, private notes, reusable templates, cross-account search and an optional AI assistant.
 
@@ -10,9 +10,13 @@ Read a conversation, find an earlier message and draft a reply without losing yo
 
 [Installation](#install-or-update) · [User guide](docs/guide.md) · [AI setup](docs/assistant.md#english-setup) · [Privacy](PRIVACY.md) · [Changes](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
+**New in 1.3.0** · [Search profiles](docs/guide.md#search) remember your criteria when you reopen the finder. F7 keeps your current edits. Use Restore to discard edits or Save as to create a copy.
+
 ## Install or update
 
-1. Save your drafts and back up your profile. Download the [XPI](https://github.com/Lipskus/ShiftBird/raw/main/downloads/ShiftBird-1.1.4.xpi) and leave it packaged.
+**Before upgrading to 1.3.0**, close Thunderbird and back up your entire profile. ShiftBird encrypts saved notes, templates, search profiles and AI settings during migration. Earlier versions cannot read these records after migration.
+
+1. Save your drafts and back up your profile. Download the [XPI](https://github.com/Lipskus/ShiftBird/raw/main/downloads/ShiftBird-1.3.0.xpi) and leave it packaged.
 2. Open **Add-ons and Themes** in Thunderbird. From the gear menu, choose **Install Add-on From File** and select the XPI.
 3. Review the [permissions](PRIVACY.md). Pick a reading layout in the setup assistant or adjust it later in ShiftBird settings.
 
@@ -30,6 +34,10 @@ Expand a conversation to read replies in order. Add a private note to a message 
 
 ## Search, templates and contacts
 
+Use **F7** to search To, Cc and Bcc separately. For example, choose **Sender → does not contain** and enter your own @domain to exclude internal senders. Save the profile to reuse it across folders.
+
+![A saved search combining three conditions](docs/images/search.png)
+
 | Task | Where to start |
 | --- | --- |
 | Scan many messages | Choose Table view and configure Table columns. |
@@ -41,6 +49,10 @@ Expand a conversation to read replies in order. Add a private note to a message 
 
 ## Optional AI assistant
 
+Open **Settings → ShiftBird AI** to manage the connection, privacy controls and custom prompts in one place. Save after selecting a model to keep it across restarts. The API key lasts for one session by default. You can opt into encrypted key storage.
+
+![AI connection settings in the sidebar](docs/images/ai-config.png)
+
 Summarize a thread, extract pending tasks, draft a reply or revise selected text. Instructions, the result and an optional request preview stay in one panel. Review the text before inserting it or opening a draft.
 
 ![Thread summary in the AI panel](docs/images/ai-summary.png)
@@ -49,7 +61,7 @@ AI starts **off**. Connect a local or remote OpenAI-compatible endpoint in [Shif
 
 ## Downloads and testing
 
-[Source archive](https://github.com/Lipskus/ShiftBird/raw/main/downloads/ShiftBird-1.1.4-source.zip) · [English screenshots and icons](https://github.com/Lipskus/ShiftBird/raw/main/downloads/ShiftBird-1.1.4-Store-Images.zip) · [Checksums](downloads/SHA256SUMS)
+[Source archive](https://github.com/Lipskus/ShiftBird/raw/main/downloads/ShiftBird-1.3.0-source.zip) · [English screenshots](docs/images) · [Checksums](downloads/SHA256SUMS)
 
 Tested on Linux with Thunderbird 153.9.0 ESR and 162.0. The screenshots use fictional mail and a simulated AI provider. Windows testing is pending.
 
@@ -65,6 +77,6 @@ node tests/ai.cjs
 python tests/cache.py
 ```
 
-The package is written to `dist/ShiftBird-1.1.4.xpi`. See [Testing](docs/testing.md) for Thunderbird and browser checks. The [license](LICENSE) is Mozilla Public License 2.0.
+The package is written to `dist/ShiftBird-1.3.0.xpi`. See [Testing](docs/testing.md) for Thunderbird and browser checks. The [license](LICENSE) is Mozilla Public License 2.0.
 
 Support · contact@sailman.eu

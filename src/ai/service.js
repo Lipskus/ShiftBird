@@ -1,7 +1,7 @@
 "use strict";
 const jobs=new Map();
 let credential={};
-const aiConfig=async()=>({...SB.defaults,...(await api.storage.local.get("assistant")).assistant});
+const aiConfig=async()=>({...SB.defaults,...(await safeLocal.get("assistant")).assistant});
 async function aiFetch(c,key,payload,part,ctrl){
  const ep=SB.endpoint(c.url);
  if(!await api.permissions.contains({origins:[ep.origin]}))throw Error("permission");
@@ -46,21 +46,41 @@ function aiError(e){
  if(e.name==="AbortError")return "timeout";
  return /^(HTTP \d{3}|permission|input|limit|response|key|disabled|missing)$/.test(e.message)?e.message:"connection";
 }
+async function keyFor(url){
+ if(credential.url===url&&credential.key)return credential.key;
+ const {aiSecret}=await safeLocal.get("aiSecret");
+ return aiSecret?.url===url?aiSecret.key:"";
+}
 api.runtime.onMessage.addListener((m,s)=>{
- if(s.url!==api.runtime.getURL("ai/settings.html"))return;
- if(m.type==="ai-save")return (async()=>{
-  const c=m.config;
-  if(c.url||c.enabled)SB.endpoint(c.url);
-  SB.prompts(c.prompts);
+ if(s.url?.split("#")[0]!==api.runtime.getURL("options.html"))return;
+ if(m.type==="ai-forget")return (async()=>{
+  const c=await aiConfig();
+  if(c.url!==m.url)return false;
+  c.requiresKey=false;c.rememberKey=false;
+  await safeLocal.set({assistant:c,aiSecret:null});
+  credential={};
   for(const job of jobs.values())job.ctrl.abort();
   jobs.clear();
-  credential=c.enabled?{url:c.url,key:m.key||((credential.url===c.url&&!m.forget)?credential.key:"")}:{};
-  c.requiresKey=!!credential.key;
-  await api.storage.local.set({assistant:c});
   return true;
  })();
+ if(m.type==="ai-key-status")return keyFor(m.url).then(Boolean);
+ if(m.type==="ai-save")return (async()=>{
+  const c=m.config;
+  c.url=SB.endpoint(c.url).url;
+  c.prompts=SB.prompts(c.prompts);
+  const old=await aiConfig();
+  const key=m.key||(!m.forget?await keyFor(c.url):"");
+  c.requiresKey=!!key||(!m.forget&&c.url===old.url&&!!old.requiresKey);
+  c.rememberKey=!!(key&&m.remember&&!m.forget);
+  const secret={url:c.url,key};
+  await safeLocal.set({assistant:c,aiSecret:c.rememberKey?secret:null});
+  credential=c.enabled||c.rememberKey?secret:{};
+  for(const job of jobs.values())job.ctrl.abort();
+  jobs.clear();
+  return {remembered:c.rememberKey,missing:c.requiresKey&&!credential.key};
+ })();
  if(m.type==="ai-test")return (async()=>{
-  try{return {models:await aiFetch(m.config,m.key||(credential.url===m.config.url&&!m.forget?credential.key:""),null,null,new AbortController())};}
+  try{return {models:await aiFetch(m.config,m.key||(!m.forget?await keyFor(m.config.url):""),null,null,new AbortController())};}
   catch(e){return {error:aiError(e)};}
  })();
 });
@@ -74,7 +94,8 @@ async function aiRequest(a){
  try{
   const c=await aiConfig();
   if(!c.enabled||!c.model||a.url!==c.url||job.ctrl.signal.aborted)throw Error("disabled");
-  if(c.requiresKey&&(!credential.key||credential.url!==c.url))throw Error("key");
+  const key=c.requiresKey?await keyFor(c.url):"";
+  if(c.requiresKey&&!key)throw Error("key");
   if(a.op==="prepare"){
    let body=a.body||"";
    if(a.ids?.length){
@@ -108,7 +129,7 @@ async function aiRequest(a){
    if(c.reviewFirst||a.preview){pending=true;await send({preview:JSON.stringify(job.payload,null,2)});return;}
   }
   if(!job.payload||job.url!==c.url||job.ctrl.signal.aborted)throw Error("missing");
-  const result=await aiFetch(c,credential.url===c.url?credential.key:"",job.payload,delta=>{if(!job.tasks)send({delta});},job.ctrl);
+  const result=await aiFetch(c,key,job.payload,delta=>{if(!job.tasks)send({delta});},job.ctrl);
   if(job.tasks){
    try{const list=SB.taskList(result,job.source);await send(list?{result:list}:{emptyTasks:true});}
    catch{await send({error:"format"});}

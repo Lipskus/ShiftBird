@@ -16,13 +16,13 @@ with sync_playwright() as pw:
         window.data={options:{lang:'auto'},library:{items:[{id:"s",title:"Nowy kontakt",body:"Kontakty",format:"text"}],categories:[]}};
         window.browser={
           i18n:{getUILanguage:()=>code==='nb'?'no-NO':code+'-XX'},
-          storage:{local:{get:async()=>structuredClone(data),set:async v=>Object.assign(data,v)},onChanged:{addListener(){}}},
+          storage:{local:{get:async()=>structuredClone(data),set:async v=>{for(const [k,x] of Object.entries(v))data[k]=x?.sbSealed?JSON.parse(x.sealed)[1]:x}},onChanged:{addListener(){}}},
           accounts:{list:async()=>[]}, addressBooks:{list:async()=>[{id:'test',name:'Kontakty',contacts:[],mailingLists:[]}]},
           runtime:{connect:()=>({onMessage:{addListener(){}}}),onMessage:{addListener(){}},sendMessage:async()=>''},
-          classicBird:{layout:async k=>k==='saveColumns'?'ok':k==='columns'?JSON.stringify({name:'Inbox',uri:'demo',cols:['subjectCol','senderCol','dateCol','classicbirdnote'].map((id,i)=>({id,label:['Subject','From','Date','Note'][i],resize:true,visible:true}))}):'bottom'}
+          classicBird:{protect:async(open,v)=>v,layout:async k=>k==='saveColumns'?'ok':k==='columns'?JSON.stringify({name:'Inbox',uri:'demo',cols:['subjectCol','senderCol','dateCol','classicbirdnote'].map((id,i)=>({id,label:['Subject','From','Date','Note'][i],resize:true,visible:true}))}):'bottom'}
         };""")
         for view in ['options','search','templates','contacts','ai/settings']:
-            page.goto((root/(view+'.html')).as_uri())
+            page.goto((root/"options.html").as_uri()+"#ai" if view=="ai/settings" else (root/(view+'.html')).as_uri())
             page.wait_for_function("document.documentElement.lang===code && typeof cbLanguages!=='undefined'")
             if view=='options':
                 assert page.locator('#lang option').count()==13
@@ -64,9 +64,9 @@ with sync_playwright() as pw:
                 assert not page.is_checked("#enabled")
                 assert not page.is_checked("#reviewFirst")
                 assert page.is_checked("#mask")
-                page.locator("nav button").nth(2).click()
+                page.locator("#aiTabs button").nth(2).click()
                 assert page.is_disabled('#del') and page.is_disabled('#export') and page.locator('#vars button').first.is_disabled()
-                page.click("#add")
+                page.click("#aiAdd")
                 assert page.is_enabled('#del') and page.is_enabled('#export')
                 page.fill("#name","Demo")
                 page.locator("#vars button").nth(2).click()

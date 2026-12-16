@@ -1,4 +1,4 @@
-# Security notes for ShiftBird 1.1.4
+# Security notes for ShiftBird
 
 Thunderbird [Experiment APIs](https://developer.thunderbird.net/add-ons/mailextensions/experiments) have privileged access to the application. Review the packaged native.js and its source modules before installation. The page policy below does not sandbox privileged code.
 
@@ -8,6 +8,8 @@ Thunderbird [Experiment APIs](https://developer.thunderbird.net/add-ons/mailexte
 - The conversation renderer rebuilds supported formatting. It asks for confirmation before opening eligible web links. Requested embedded pictures use the local MIME stream. Thunderbird controls its own original message view.
 - Template HTML is rebuilt with a formatting allowlist. The editor sanitizes HTML paste and blocks direct drops. Review imported content before composing.
 - The import undo log contains sensitive fields. The importer checks for changes before overwriting or reversing records.
+
+- ShiftBird encrypts private extension records using the Thunderbird profile. See [stored information](PRIVACY.md#stored-information) for migration, metadata and backup limitations.
 
 ## Scope and limits
 

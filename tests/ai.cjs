@@ -28,6 +28,7 @@ assert.equal(sb.payload({...c,url:"https://api.openai.com/v1"},a,"ok").max_compl
  c.timeout=.02;await assert.rejects(run(),{name:"AbortError"});
  ctrl=new AbortController();c.timeout=60;const pending=run();setTimeout(()=>ctrl.abort(),10);await assert.rejects(pending,{name:"AbortError"});
  const sent=[],events=[];
+ ctx.safeLocal={get:async()=>({assistant:{...c,enabled:true}})};
  ctx.api.storage={local:{get:async()=>({assistant:{...c,enabled:true}})}};
  ctx.api.classicBird={aiResult:async data=>events.push(JSON.parse(data))};
  fetch=async(url,opt)=>{sent.push(JSON.parse(opt.body));return new Response('{"choices":[{"message":{"content":"OK"}}]}')};

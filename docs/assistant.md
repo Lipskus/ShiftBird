@@ -1,10 +1,10 @@
-# ShiftBird AI · 1.1.4
+# ShiftBird AI
 
 ## Konfiguracja
 
-1. Zainstaluj XPI jako aktualizację ShiftBirda. Otwórz ustawienia dodatku i wybierz **ShiftBird AI**. Ustawienia AI otworzą się w osobnej karcie.
+1. Zainstaluj XPI jako aktualizację ShiftBirda. Otwórz ustawienia dodatku i wybierz **ShiftBird AI**. Sekcje Połączenie, Prywatność i Moje polecenia otwierają się w tym samym panelu. Zapisz zmiany w sekcji AI przed zamknięciem ustawień.
 2. Wybierz serwer i wpisz bazowy adres API. Dla vLLM na tym samym komputerze domyślną propozycją jest `http://127.0.0.1:8000/v1`. Dla serwera w sieci użyj adresu HTTPS z zaufanym certyfikatem. Nie wpisuj ścieżki /chat/completions ani klucza w URL.
-3. Jeżeli serwer wymaga klucza, wprowadź go w polu klucza. Pozostaje w pamięci na czas sesji. Zmiana adresu czyści pole. Po restarcie podaj klucz i zapisz ponownie.
+3. Jeżeli serwer wymaga klucza, wprowadź go w polu klucza. Domyślnie klucz działa przez jedną sesję. Zaznacz **Zapamiętaj zaszyfrowany klucz** i zapisz, aby korzystać z niego po restarcie. Pole klucza pozostanie puste. Zmiana adresu czyści wybór modelu i klucza. Aby usunąć zapisany klucz, kliknij **Usuń klucz** i potwierdź. Klucz zostanie usunięty od razu. Anulowanie zmian nie przywróci klucza. Eksport poleceń do JSON jest jawny.
 4. Kliknij **Testuj połączenie i pobierz modele** i zatwierdź dostęp do wybranego hosta. Test wysyła żądanie GET /models. Nie sprawdza działania generacji. Jeśli serwer nie obsługuje listy, wpisz dokładny identyfikator modelu ręcznie.
 5. W zakładce **Prywatność** sprawdź ustawienia. Włącz asystenta i zapisz zmiany. Przed wysłaniem poufnej wiadomości przetestuj na fikcyjnym przykładzie.
 
@@ -21,7 +21,7 @@
 
 ## English setup
 
-Choose **ShiftBird AI** in the add-on preferences. Select an OpenAI-compatible Chat Completions endpoint. Enter a session key if required. Test the connection or type the model ID, review **Privacy**, enable the assistant and save. Use HTTPS except for localhost or 127.0.0.1. The input estimate uses three UTF-8 bytes per token. Actual model limits differ. The app rejects oversized input rather than silently truncating it.
+Choose **ShiftBird AI** in the add-on preferences. Switch between Connection, Privacy and My prompts in place. Save AI changes from this section. Confirming Forget key removes the credential immediately. Select an OpenAI-compatible Chat Completions endpoint. Enter a key if required. Choose Remember encrypted key for persistence. The key field stays blank when reopened. Save after testing to retain the model list. Refresh it by testing again. Test the connection or type the model ID, review **Privacy**, enable the assistant and save. Use HTTPS except for localhost or 127.0.0.1. The input estimate uses three UTF-8 bytes per token. Actual model limits differ. The app rejects oversized input rather than silently truncating it.
 
 Instructions are optional when reading a message or thread. Extract tasks displays a list after generation. Owners and deadlines must appear in the source text. Check the assignments before acting on them.
 
@@ -29,3 +29,7 @@ Use AI in a message, conversation or composer. Generate sends the request immedi
 
 ![AI panel in a disposable profile with synthetic mail](images/ai-start.png)
 ![AI connection settings using a test endpoint](images/ai-config.png)
+
+![Privacy controls](images/ai-privacy.png)
+
+![Custom reservation prompt](images/ai-prompts.png)

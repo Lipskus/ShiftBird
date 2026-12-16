@@ -60,7 +60,7 @@
    const host=mk("div",c.model+" · "+c.url,"sbHost");
    box.append(head,host,content);
    (d.body||d.documentElement).append(box);
-   const prompts=c.prompts.filter(p=>p.scope==="both"||p.scope===(writing?"write":"read"));
+   const prompts=c.prompts.filter(p=>(p.scope==="both"||p.scope===(writing?"write":"read"))&&!(writing&&/{{(sender|thread)}}/.test(p.text)));
    const acts=writing?[["write",tr("Napisz wiadomość","Write email")],["correct",tr("Popraw styl i gramatykę","Proofread")],["tone",tr("Zmień ton","Change tone")],["short",tr("Skróć","Shorten")],["expand",tr("Rozwiń","Expand")]]:[["summary",tr("Streść","Summarize")],["reply",tr("Przygotuj odpowiedź","Draft reply")],["tasks",tr("Wyodrębnij zadania","Extract tasks")],["note",tr("Utwórz notatkę","Create note")]];
    acts.push(["translate",tr("Przetłumacz","Translate")],...prompts.map((p,i)=>["p"+i,p.name]));
    const action=select(acts),scope=select(selected.trim()?[["selection",tr("Zaznaczony tekst","Selected text")]]:writing?[["draft",tr("Treść szkicu","Draft text")],["empty",tr("Tylko polecenie","Instruction only")]]:[["message",tr("Bieżąca wiadomość","Current message")],["thread",tr("Cały wątek","Entire thread")]]);

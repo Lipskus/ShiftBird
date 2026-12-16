@@ -2,7 +2,7 @@
 let library,accounts,used={},cur,mode,dirty=false,filter="all",term="",range;
 const blank=()=>({id:crypto.randomUUID(),title:"",format:"html",body:"",html:"",subject:"",category:filter.startsWith("cat:")?filter.slice(4):"",account:filter.startsWith("acc:")?filter.slice(4):"",pinned:false,whole:false});
 const sorted=()=>library.items.filter(s=>filter==="all"||filter==="pin"&&s.pinned||filter==="recent"&&used["used:"+s.id]||filter==="cat:"+s.category||filter==="acc:"+s.account).sort((a,b)=>filter==="recent"?(used["used:"+b.id]||0)-(used["used:"+a.id]||0):Number(b.pinned)-Number(a.pinned)||a.title.localeCompare(b.title));
-const saveLib=async next=>{await api.storage.local.set({library:next});library=next};
+const saveLib=async next=>{await safeLocal.set({library:next});library=next};
 function canLeave(){return !dirty||confirm(tr("Porzucić niezapisane zmiany?"))}
 function openItem(s){cur=s?{...s}:blank();dirty=false;mode="edit";draw()}
 function draw(){
@@ -120,5 +120,5 @@ api.storage.onChanged.addListener(ch=>{for(const k in ch)if(k.startsWith("used:"
 app.onclick=e=>{const b=e.target.closest("[data-act]");if(b)action(b.dataset.act,b.dataset.val).catch(fail)};
 window.onbeforeunload=e=>{if(dirty){e.preventDefault();e.returnValue=""}};
 window.onkeydown=e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="s"){e.preventDefault();action("save").catch(fail)}};
-(async()=>{const o=await initialize();document.title=tr("Menedżer szablonów")+" — ShiftBird";library=(await api.storage.local.get("library")).library||{categories:[],items:o.snippets.map(normalizeTemplate)};
- used=await api.storage.local.get(library.items.map(x=>"used:"+x.id));accounts=[["",tr("Wszystkie konta")],...(await api.accounts.list()).filter(a=>a.identities.length).map(a=>[a.id,a.name])];openItem(sorted()[0])})().catch(fail);
+(async()=>{const o=await initialize();document.title=tr("Menedżer szablonów")+" — ShiftBird";library=(await safeLocal.get("library")).library||{categories:[],items:o.snippets.map(normalizeTemplate)};
+ used=await safeLocal.get(library.items.map(x=>"used:"+x.id));accounts=[["",tr("Wszystkie konta")],...(await api.accounts.list()).filter(a=>a.identities.length).map(a=>[a.id,a.name])];openItem(sorted()[0])})().catch(fail);

@@ -65,6 +65,8 @@
             "name": "mode",
             "type": "string",
             "enum": [
+              "diagnose",
+              "customHeader",
               "current",
               "folder",
               "bottom",
@@ -124,6 +126,21 @@
           }
         ],
         "async": true
+      },
+      {
+        "name": "protect",
+        "type": "function",
+        "async": true,
+        "parameters": [
+          {
+            "name": "open",
+            "type": "boolean"
+          },
+          {
+            "name": "value",
+            "type": "string"
+          }
+        ]
       }
     ],
     "events": [

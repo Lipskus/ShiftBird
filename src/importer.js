@@ -1,6 +1,6 @@
 "use strict";
 let wizard=null,busy=false;
-const storage=api.storage.local;
+const storage=safeLocal;
 const panelBox=(title,body)=>'<div class=panel><div class=head>'+title+'</div>'+body+'</div>';
 const stats=items=>'<div class="stats panel">'+items.map(([t,v,c])=>'<div class=stat><small>'+E(t)+'</small><b class="'+c+'">'+E(v)+'</b></div>').join("")+'</div>';
 function startWizard(){

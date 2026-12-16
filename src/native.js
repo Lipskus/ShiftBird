@@ -168,6 +168,67 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
   const layoutName=k=>({window:tr("Osobne okna","Separate windows"),bottom:tr("Podgląd na dole","Bottom preview"),right:tr("Podgląd po prawej","Right preview")})[k];
   let mode="bottom",lastSide="bottom",applying=false;
   const originals=new WeakMap(),sized=new WeakSet(),lastMail=new WeakMap();
+  // Only measure chrome, never message bodies, address fields or extension identities.
+  async function diagnoseToolbars(){
+   const report=[];
+   const inspect=(d,selector,area,required=true)=>{
+    const bar=d.querySelector(selector);
+    if(!bar){
+     if(required)report.push([area,"missing"]);
+     return;
+    }
+    const bounds=bar.getBoundingClientRect();
+    if(!bounds.width||!bounds.height||!bar.checkVisibility())return;
+    const rects=[],actions=new Set(),problems=new Set();
+    const clipped=el=>["hidden","clip"].includes(d.defaultView.getComputedStyle(el).overflowX);
+    if(clipped(bar)&&bar.scrollWidth>bar.clientWidth+2)problems.add("clip");
+    for(const item of bar.children){
+     if(!item.matches("button,toolbarbutton,select,[item-id]:not([item-id=spacer]),.cbGetSplit,.cbSearchGroup,.cbViewWrap"))continue;
+     const r=item.getBoundingClientRect();
+     if(!r.width||!r.height||!item.checkVisibility({visibilityProperty:true}))continue;
+     const key=item.dataset.action||item.id||item.getAttribute("item-id");
+     if(key&&actions.has(key))problems.add("duplicate");
+     if(key)actions.add(key);
+     if(rects.some(b=>Math.min(r.right,b.right)-Math.max(r.left,b.left)>3&&
+       Math.min(r.bottom,b.bottom)-Math.max(r.top,b.top)>3))problems.add("overlap");
+     rects.push(r);
+     if(clipped(item)&&item.scrollWidth>item.clientWidth+2)problems.add("clip");
+    }
+    if(rects.length||problems.size)report.push([area,...problems]);
+   };
+   const message=(b,area)=>{
+    const d=b?.contentDocument;
+    if(!d?.defaultView?.gMessage||!b.getBoundingClientRect().width)return;
+    inspect(d,"#header-view-toolbar",area,o.headBar&&o.replaceHeader);
+   };
+   const w=main(),tm=w?.document.getElementById("tabmail"),original=tm?.currentTabInfo;
+   const mail=tm?.tabInfo.find(x=>x.browser?.contentWindow===lastMail.get(tm)&&lastMail.get(tm))
+     ||tm?.tabInfo.find(x=>x.mode.name==="mail3PaneTab");
+   const switchBack=original&&original.browser?.currentURI?.spec?.startsWith(ext.baseURI.resolve("options.html"))&&mail&&mail!==original;
+   try{
+    if(switchBack){
+     tm.switchToTab(mail);
+     await new Promise(resolve=>w.setTimeout(resolve,220));
+    }
+    for(const [d,state] of docs){
+     if(!d.defaultView||d.defaultView.closed)continue;
+     if(state.kind==="main"){
+      const pane=id(d,"tabmail")?.currentAbout3Pane;
+      if(!pane)continue;
+      inspect(d,"#unifiedToolbarContent","main");
+      inspect(d,"#cbBar","main",o.integration!=="native");
+      if(!pane.paneLayout?.messagePaneSplitter?.isCollapsed)message(pane.messageBrowser,"preview");
+     }else if(state.kind==="reader"){
+      inspect(d,"#mail-bar3","reader",!o.replaceReader);
+      inspect(d,"#cbBar","reader",o.replaceReader);
+      message(id(d,"messageBrowser"),"reader");
+     }else if(state.kind==="compose")inspect(d,"#composeToolbar2","compose");
+    }
+   }finally{
+    if(switchBack&&!w.closed&&tm.currentTabInfo===mail&&tm.tabInfo.includes(original))tm.switchToTab(original);
+   }
+   return JSON.stringify(report);
+  }
   function activePane(){
    const tm=main()?.document.getElementById("tabmail");
    const pane=tm?.currentAbout3Pane||lastMail.get(tm);
@@ -1189,7 +1250,7 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
   }
   function positionSearch(w,st,a){
    const fallback=st.fallback;
-   if(!fallback)return;
+   if(!fallback||o.integration==="native")return;
    if(st.titleSearch){fallback.field.hidden=!a;fallback.sync();return;}
    if(o.searchPlace==="bar"){fallback.sync();return;}
    let lower=false;
@@ -1516,7 +1577,10 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
    const state={kind,nodes:[],unload:[],add(x){this.nodes.push(x);return x;},
     listen(x,name,fn,capture=false){x.addEventListener(name,fn,capture);this.unload.push(()=>x.removeEventListener(name,fn,capture));}};
    docs.set(d,state);
-   for(const [key,value] of Object.entries({nostripe:!o.stripe,nolines:!o.lines,nocount:!o.counts,notools:!o.showTools,nomenu:!o.showMenu,nofolder:!o.showFolder,tight:o.spacing})){
+   for(const [key,value] of Object.entries({"native-tools":o.integration==="native","legacy-tools":o.integration==="legacy",
+    "full-main":o.replaceMain&&o.showTools,"full-reader":o.replaceReader,"full-compose":o.replaceCompose,
+    "keep-ext":o.keepExtensions,"dedup":o.hideDuplicates,"own-header":o.replaceHeader,
+    nostripe:!o.stripe,nolines:!o.lines,nocount:!o.counts,notools:!o.showTools,nomenu:!o.showMenu,nofolder:!o.showFolder,tight:o.spacing})){
     root.toggleAttribute("cb-"+key,!!value);state.unload.push(()=>root.removeAttribute("cb-"+key));
    }
    root.setAttribute("cb-theme",o.theme);root.setAttribute("cb-window",kind);
@@ -1548,19 +1612,19 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
      const brand=state.add(make(d,"div","cbBrand"));
      const logo=make(d,"img");logo.src=ext.rootURI.resolve("shiftbird-96.png");logo.width=23;
      state.title=make(d,"span");brand.append(logo,state.title);
-     id(d,"unifiedToolbarContent")?.before(brand);
+     if(o.integration!=="native")id(d,"unifiedToolbarContent")?.before(brand);
      setupQuota(d,state);
      state.stats=state.add(make(d,"span","cbStats"));id(d,"status-bar")?.append(state.stats);
      const ab=id(d,"addressBookButton");
-     if(ab)state.listen(ab,"click",e=>{if(!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&e.button===0){e.preventDefault();e.stopImmediatePropagation();execute(w,"contacts");}},true);
+     if(ab&&o.integration!=="native")state.listen(ab,"click",e=>{if(!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&e.button===0){e.preventDefault();e.stopImmediatePropagation();execute(w,"contacts");}},true);
      state.findModel={text:"",scope:"account"};
      state.unload.push(liveFilter(w,state.findModel));
      const fallback=state.fallback=makeSearch(d,w,state.findModel);
-     if(o.searchPlace==="top"&&id(d,"unifiedToolbarContent")){
+     if(o.integration!=="native"&&o.searchPlace==="top"&&id(d,"unifiedToolbarContent")){
       state.titleSearch=true;
       id(d,"unifiedToolbarContent").before(state.add(fallback.field));
      }else bar.append(fallback.field);
-     state.advanced=()=>{fallback.sync();fallback.openAdvanced();};
+     state.advanced=()=>emit({kind:"search",focusOnly:true});
      layoutMenus(w,state,bar);
      const select=make(d,"select","cbTabs");select.title=tr("Okno","Window");select.setAttribute("aria-label",select.title);
      select.addEventListener("change",()=>{const tm=id(d,"tabmail");tm.switchToTab(tm.tabInfo[+select.value]);});
@@ -1637,7 +1701,7 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
      const apply=()=>styleSummary(summary.contentDocument,w);
      state.listen(summary,"load",apply,true);apply();
     }
-    if(o.buttons.includes("new"))root.setAttribute("cb-has-compose","true");
+    if((o.integration==="legacy"||o.showTools&&o.hideDuplicates)&&o.buttons.includes("new"))root.setAttribute("cb-has-compose","true");
     id(d,"folderPaneHeaderBar")?.append(state.add(make(d,"span","cbFolderTitle",tr("Foldery","Folders"))));
     bindPaneLayout(w,state);
     if(w.paneLayout?.messagePaneSplitter)for(const e of ["splitter-expanded","splitter-collapsed"])state.listen(w.paneLayout.messagePaneSplitter,e,update);
@@ -1670,7 +1734,7 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
      },false,{clear:"filterAll",unread:"filterUnread",starred:"filterStar",attachment:"paperclip"}[k]));
     id(d,"threadPane").append(filters);state.filters=filters;
    }else if(kind==="message"){
-    try{setupHeader(w,state);}catch(e){console.error("ShiftBird header",e);}
+    if(o.replaceHeader)try{setupHeader(w,state);}catch(e){console.error("ShiftBird header",e);}
     try{installFiles(w,state,top);}catch(e){console.error("ShiftBird attachments",e);}
     noteReader(w,state);
     if(state.headerActions)routeHeader(w,state,id(d,"messageHeader"),top);
@@ -1731,7 +1795,7 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
     state.add(openReply);openReply.classList.add("cbHeaderAction","cbReview");
     openReply.setAttribute("aria-keyshortcuts","Control+Enter Meta+Enter");
     if(state.headerActions)state.headerActions.firstElementChild.after(openReply);
-    else (id(d,"messageHeader")||id(d,"messagepane").parentElement).prepend(openReply);
+    else if(o.replaceHeader)(id(d,"messageHeader")||id(d,"messagepane").parentElement).prepend(openReply);
     actions.append(button(d,"reply",tr("Otwórz w edytorze","Open in editor"),()=>reply()),
      button(d,"all",tr("Odpowiedz wszystkim","Reply all"),()=>reply("all")),
      button(d,"attach",tr("Dodaj załącznik…","Attach file…"),()=>reply("attach")),
@@ -1802,7 +1866,9 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
      const obs=new w.MutationObserver(sync);obs.observe(command,{attributes:true,attributeFilter:["disabled"]});
      state.unload.push(()=>obs.disconnect());sync();
     }
-    for(const b of [saveDraft,toggle,signature,...(o.ai?[aiButton(d,state,"write")]:[]),theme]){
+    // Preserve the native split menu and its shortcut unless we provide its replacement.
+    const save=o.replaceCompose||!id(d,"button-save")?[saveDraft]:[];
+    for(const b of [...save,toggle,signature,...(o.ai?[aiButton(d,state,"write")]:[]),theme]){
      b.setAttribute("skipintoolbarset","true");b.classList.add("cbComposeAction");bar.append(state.add(b));
     }
     const exit=button(d,"closeTemplates","×",close);
@@ -2053,6 +2119,17 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
    async nativeImport(){const w=main();if(!w)throw Error("Open Thunderbird");w.focus();await w.toImport("addressBook");},
    async nativeContacts(){const w=main();if(!w)throw Error("Open Thunderbird");w.focus();w.openTab("addressBookTab");},
    onAction:new ExtensionCommon.EventManager({context,name:"classicBird.onAction",register(cb){fire=cb;return ()=>{fire=null;};}}).api(),
+   async protect(open,value){
+    const tag="ShiftBird/private/v1/";
+    try{
+     const sdr=Cc["@mozilla.org/security/sdr;1"].getService(Ci.nsISecretDecoderRing);
+     // SDR takes octets. JSON escapes preserve non-ASCII and surrogate pairs.
+     if(!open)return sdr.encryptString(tag+value.replace(/[^\x00-\x7f]/g,c=>"\\u"+c.charCodeAt(0).toString(16).padStart(4,"0")));
+     const raw=sdr.decryptString(value);
+     if(raw.startsWith(tag))return raw.slice(tag.length);
+    }catch{}
+    throw new ExtensionUtils.ExtensionError("ShiftBird storage locked");
+   },
    async configure(json){
     const first=!o;
     owner.cleanup=cleanup;owner.updateReader=schedule;
@@ -2071,6 +2148,7 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
      mode=pane?.messagePaneSplitter?.isCollapsed?"window":lastSide;
     }
     owner.layout=(k,data)=>{
+     if(k==="diagnose")return diagnoseToolbars();
      if(k==="columns"||k==="saveColumns")return columnSettings(activePane(),k==="columns"?null:data);
      if(k==="folder"){
       const f=activePane()?.gFolder;
@@ -2087,7 +2165,10 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
     };
     applyPrefs();applyLayout(mode,false);start();
    },
-   async layout(k,data){return owner.layout?.(k,data)??"bottom";},
+   async layout(k,data){
+    if(k==="customHeader")return Services.xulStore.hasValue("chrome://messenger/content/messenger.xhtml","messageHeader","layout")?"yes":"no";
+    return owner.layout?.(k,data)??"bottom";
+   },
    async open(ids,index){
     const w=openOne(mail(ids[index]));const key=w.browsingContext.id;
     reading.set(key,{ids,index});owner.updateReader?.(w);

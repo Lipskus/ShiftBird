@@ -22,9 +22,32 @@
  background-color:var(--cb-bg)!important;color:var(--cb-ink)!important;
 }
 :root[cb-hide-tabs] #tabs-toolbar{display:none!important}
-:root[cb-mail] #unifiedToolbarContent>li[item-id="search-bar"]{display:none!important}
-:root[cb-mail] #toolbar-menubar:not([hidden]){visibility:visible!important;min-height:24px!important;margin-block:0!important;opacity:1!important;display:flex!important}
-:root[cb-window="reader"] #mail-bar3{display:none!important}
+/* Scope to mail. CSS also covers controls installed after startup. */
+:root[cb-native-tools] #cbBar:has(.cbWarning) > :not(.cbWarning),
+:root[cb-native-tools] #cbBar:not(:has(.cbWarning)),
+:root[cb-legacy-tools][cb-mail] #unifiedToolbarContent>li[item-id="search-bar"],
+:root[cb-mail][cb-dedup] #unifiedToolbar:has(.cbSearchGroup:not([hidden])) #unifiedToolbarContent>li[item-id="search-bar"],
+:root[cb-mail][cb-full-main] #unifiedToolbarContent>li:not([item-id^="ext-"]),
+:root[cb-mail]:not([cb-native-tools],[cb-keep-ext],[cb-legacy-tools]) #unifiedToolbarContent>li[item-id^="ext-"],
+:root[cb-full-reader]:not([cb-keep-ext]) #mail-bar3,
+:root[cb-full-reader][cb-keep-ext] #mail-bar3:not(:has(> :is([extension],[data-extensionid],[id$="-browserAction-toolbarbutton"],[id$="-messageDisplayAction-toolbarbutton"]))),
+:root[cb-full-reader][cb-keep-ext] #mail-bar3 > :not([extension],[data-extensionid],[id$="-browserAction-toolbarbutton"],[id$="-messageDisplayAction-toolbarbutton"]),
+:root:not([cb-native-tools],[cb-legacy-tools],[cb-keep-ext]) :is(#composeToolbar2,#mail-bar3,#header-view-toolbar)>:is([extension],[data-extensionid],[id$="-composeAction-toolbarbutton"],[id$="-messageDisplayAction-toolbarbutton"],[id$="-browserAction-toolbarbutton"]){display:none!important}
+:root[cb-mail][cb-dedup]:not([cb-notools]) {
+ &:has(#cbBar [data-action="get"]:not([hidden])) #unifiedToolbarContent>li[item-id="get-messages"]{display:none!important}
+ &:has(#cbBar [data-action="new"]:not([hidden])) #unifiedToolbarContent>li[item-id="write-message"]{display:none!important}
+ &:has(#cbBar [data-action="reply"]:not([hidden])) #unifiedToolbarContent>li[item-id="reply"]{display:none!important}
+ &:has(#cbBar [data-action="all"]:not([hidden])) #unifiedToolbarContent>li[item-id="reply-all"]{display:none!important}
+ &:has(#cbBar [data-action="forward"]:not([hidden])) #unifiedToolbarContent>li[item-id="forward-inline"]{display:none!important}
+ &:has(#cbBar [data-action="archive"]:not([hidden])) #unifiedToolbarContent>li[item-id="archive"]{display:none!important}
+ &:has(#cbBar [data-action="fileTo"]:not([hidden])) #unifiedToolbarContent>li[item-id="move-to"]{display:none!important}
+ &:has(#cbBar [data-action="delete"]:not([hidden])) #unifiedToolbarContent>li[item-id="delete"]{display:none!important}
+ &:has(#cbBar [data-action="spam"]:not([hidden])) #unifiedToolbarContent>li[item-id="junk"]{display:none!important}
+ &:has(#cbBar [data-action="print"]:not([hidden])) #unifiedToolbarContent>li[item-id="print"]{display:none!important}
+}
+:root[cb-window=reader][cb-dedup]:not([cb-full-reader]) #mail-bar3>:is(#button-reply,#button-replyall,#button-forward,#button-archive,#button-delete,#button-print){display:none!important}
+:root[cb-mail]:not([cb-native-tools]) #toolbar-menubar:not([hidden]){visibility:visible!important;min-height:24px!important;margin-block:0!important;opacity:1!important;display:flex!important}
+
 :root[cb-window="main"]:not([cb-mail]) #cbBar>.cbBtn:not([data-action=settings]):not([data-action=search]){display:none!important}
 #titlebar,#toolbar-menubar,#mail-toolbox,#mail-menubar,#threadPaneHeaderBar,#folderPaneHeaderBar,#folderPane,#status-bar,#msgHeaderView,#attachmentBar,#composeToolbar2,#MsgHeadersToolbar,#FormatToolbar,#compose-toolbox,#messageHeader,#unifiedToolbarContent,.cbBar,.cbStrip,.cbQuick {
  background:var(--cb-panel)!important;color:var(--cb-ink)!important;
@@ -34,7 +57,7 @@
 #folderTree li[is="folder-tree-row"] .icon{color:#217fcb}
 #folderTree li.selected>.container{background:var(--cb-hi)!important;color:var(--cb-ink)!important}
 #threadPane,#threadTree{background:var(--cb-bg)!important;color:var(--cb-ink)!important}
-#expandedsubjectBox{font-size:1.13em!important;font-weight:650!important}
+:root[cb-own-header] #expandedsubjectBox{font-size:1.13em!important;font-weight:650!important}
 #msgHeaderView,#attachmentBar{border-block:1px solid var(--cb-line)!important}
 .cbBar,.cbQuick,.cbStrip{
  display:flex;flex-flow:row nowrap;flex:none;align-items:center;gap:3px;box-sizing:border-box;
@@ -169,16 +192,16 @@
 #cbBar .cbGetMore[aria-expanded=true]{background:var(--cb-hi)!important}
 :root[cb-window=main]:not([cb-mail]) .cbGetSplit{display:none!important}
 @media(max-width:780px){
- #messageHeader #headerSenderToolbarContainer{gap:4px}
- #messageHeader #header-view-toolbox{max-width:100%;min-width:0}
- #messageHeader #header-view-toolbar{justify-content:flex-start;max-width:100%;flex-wrap:wrap}
+ :root[cb-own-header] #messageHeader #headerSenderToolbarContainer{gap:4px}
+ :root[cb-own-header] #messageHeader #header-view-toolbox{max-width:100%;min-width:0}
+ :root[cb-own-header] #messageHeader #header-view-toolbar{justify-content:flex-start;max-width:100%;flex-wrap:wrap}
 }
 
 /* A typed draft replaces only the ordinary reply, never Reply All or List. */
 #header-view-toolbar:has(.cbReview:not([hidden])) :is(#hdrReplyButton,#hdrReplyToSenderButton){display:none!important}
 #header-view-toolbar .cbReview:not([hidden]){display:inline-flex!important}
-#messageHeader:not([cb-compact]) #expandedfromBox .recipient-multi-line{max-inline-size:100%;overflow-wrap:anywhere}
-#messageHeader #header-view-toolbox,#messageHeader #header-view-toolbar{min-inline-size:0;max-inline-size:100%}
+:root[cb-own-header] #messageHeader:not([cb-compact]) #expandedfromBox .recipient-multi-line{max-inline-size:100%;overflow-wrap:anywhere}
+:root[cb-own-header] #messageHeader :is(#header-view-toolbox,#header-view-toolbar){min-inline-size:0;max-inline-size:100%}
 
 #folderPaneGetMessages{display:none!important}
 .cbFolderTitle{font:menu;font-size:13px;font-weight:600;margin-inline:8px auto;color:var(--cb-ink)}
@@ -269,6 +292,7 @@ td.classicbirdnote-column{text-overflow:clip!important}
 
 /* Composer chrome only. No styles are written into the outgoing message. */
 :root[cb-window="compose"] {
+ &[cb-full-compose]{
  #composeToolbar2 {padding:4px 8px!important;align-items:center;gap:3px;flex-wrap:wrap;border-block:1px solid var(--cb-line)}
  #composeToolbar2 > toolbarbutton {margin:0!important;padding:4px 7px!important;min-height:31px;border-radius:4px!important;flex-direction:row!important;gap:4px}
  #composeToolbar2 > toolbarbutton > .toolbarbutton-text {margin:0!important}
@@ -279,9 +303,10 @@ td.classicbirdnote-column{text-overflow:clip!important}
  #button-save {order:-9}
  #composeToolbar2 > toolbarseparator {order:-8}
  #button-attach {order:-7}
+ }
  .cbComposeAction {font:menu;font-size:13px;min-height:31px}
- .cbComposeAction[data-action=templates] {order:-6}
- .cbComposeAction[data-action=signature] {order:-5;margin-inline-end:6px}
+ &[cb-full-compose] .cbComposeAction[data-action=templates] {order:-6}
+ &[cb-full-compose] .cbComposeAction[data-action=signature] {order:-5;margin-inline-end:6px}
  .cbComposeAction[data-action=sun] {order:4;margin-inline-start:auto}
  .cbComposeAction[aria-pressed=true] {background:var(--cb-hi)!important}
  #button-encryption .toolbarbutton-icon {fill:#36ae96!important}
@@ -306,6 +331,7 @@ td.classicbirdnote-column{text-overflow:clip!important}
  .cbTemplates > .cbBtn {border-color:var(--cb-line);padding:7px}
 }
 :root[cb-window="compose"] {
+ &[cb-full-compose]{
  .cbComposeAction[data-action=saveDraft] {order:-10}
  #composeToolbar2 > #button-save .toolbarbutton-text {display:none!important}
  #composeToolbar2 > #button-save, #composeToolbar2 > #button-attach {padding:2px!important}
@@ -317,18 +343,19 @@ td.classicbirdnote-column{text-overflow:clip!important}
   .cbComposeAction:not([data-action=templates]) span {display:none}
   #composeToolbar2 > :is(#button-contacts,#spellingButton) .toolbarbutton-text {display:none!important}
  }
+ }
  @media(max-width:820px){
   #composeContentBox:has(> .cbTemplates:not([hidden])) {grid-template-columns:minmax(auto,var(--contactsSplitter-width)) min-content minmax(0,1fr)}
   .cbTemplates:not([hidden]) {grid-column:3;z-index:3;justify-self:end;width:min(295px,85%);box-sizing:border-box;box-shadow:-3px 0 10px #0003}
  }
 }
-:root[cb-window="compose"] #composeToolbar2:has(.cbComposeAction) > #button-save {
+:root[cb-window="compose"][cb-full-compose] #composeToolbar2:has(.cbComposeAction) > #button-save {
  min-width:0!important;margin-inline-start:-4px!important;
  & > .toolbarbutton-menubutton-button {display:none!important}
  & > .toolbarbutton-menubutton-dropmarker {min-width:20px!important}
 }
 @media(max-width:900px){
- :root[cb-window="compose"] #composeToolbar2 {
+ :root[cb-window="compose"][cb-full-compose] #composeToolbar2 {
   gap:1px;
   & > toolbarbutton {padding-inline:3px!important}
   & > #button-send {padding-inline:7px!important}

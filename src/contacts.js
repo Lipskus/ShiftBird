@@ -8,7 +8,7 @@ const avatar=p=>'<div class="avatar blue">'+E(display(p).split(" ").slice(0,2).m
 const emailKey=p=>p.PrimaryEmail?.trim().toLowerCase()||"";
 async function reload(){
  books=await AB.list(true);people=books.flatMap(b=>b.contacts||[]);lists=books.flatMap(b=>b.mailingLists||[]);
- const data=await api.storage.local.get(["favoriteIDs","importUndo","contactColumns"]);if(data.contactColumns)columns=data.contactColumns.filter(k=>keys.includes(k)&&k!=="DisplayName");favorites=data.favoriteIDs||[];undoLog=data.importUndo;
+ const data=await safeLocal.get(["favoriteIDs","importUndo","contactColumns"]);if(data.contactColumns)columns=data.contactColumns.filter(k=>keys.includes(k)&&k!=="DisplayName");favorites=data.favoriteIDs||[];undoLog=data.importUndo;
  for(const id of marked)if(!byID(id))marked.delete(id)
 }
 function draw(){
@@ -72,7 +72,7 @@ async function handle(a,v){
  const c=byID(selected),ids=marked.size?[...marked]:c?[selected]:[];
  if(a==="columns")return form(tr("Widoczne kolumny"),'<div class=grid>'+keys.filter(k=>k!=="DisplayName").map(k=>'<label><input type=checkbox value="'+k+'" '+(columns.includes(k)?'checked':'')+'> '+(k==="CellularNumber"?tr("Telefon (pierwszy dostępny)"):labels[k])+'</label>').join("")+'</div>',async()=>{
   columns=[...modal.querySelectorAll("input:checked")].map(x=>x.value);
-  await api.storage.local.set({contactColumns:columns});order="DisplayName";render()
+  await safeLocal.set({contactColumns:columns});order="DisplayName";render()
  });
  if(a==="select"){selected=v;render();return}
  if(a==="filter"||a==="dupes"){filter=a==="dupes"?a:v;term="";page=0;marked.clear();draw();return}
@@ -82,7 +82,7 @@ async function handle(a,v){
  if(a==="native")return api.classicBird.nativeContacts();
  if(a==="mail")return api.classicBird.open([Number(v)],0);
  if(a==="history"&&c)return messages(c.properties);
- if(a==="star"&&c){favorites=favorites.includes(c.id)?favorites.filter(x=>x!==c.id):[...favorites,c.id];await api.storage.local.set({favoriteIDs:favorites});draw();return}
+ if(a==="star"&&c){favorites=favorites.includes(c.id)?favorites.filter(x=>x!==c.id):[...favorites,c.id];await safeLocal.set({favoriteIDs:favorites});draw();return}
  if(a==="import")return startWizard();
  if(a==="undo")return undoImport();
  if(a==="export"){

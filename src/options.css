@@ -107,3 +107,31 @@ nav small{margin-left:auto}
 .colRow button:disabled{opacity:.5;cursor:default}
 .light :focus-visible{outline-color:#0969bc}
 .light button.primary:hover:not(:disabled){background:#085594;color:white}
+.integration{margin:14px 0 20px}
+.integration .tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-bottom:8px}
+.integration .modeCard{padding:9px;overflow-wrap:anywhere}
+.modeCard .dim{display:block;font-size:11px;line-height:1.35;margin-top:5px}
+.modeCard .row{display:flex;align-items:center;margin-top:8px}
+.modeArt{display:grid;gap:4px;padding:6px;border:1px solid var(--bd);border-radius:4px;background:#102034}
+.modeArt i{display:block;height:6px;border-radius:2px;background:linear-gradient(to right,#64baff 30%,transparent 30% 34%,#64baff 34% 50%,transparent 50% 54%,#64baff 54% 72%)}
+.modeArt.native i:first-child,.modeArt.hybrid i:first-child{background:repeating-linear-gradient(90deg,#bdcbd9 0 8px,transparent 8px 12px)}
+.modeArt.native i:nth-child(2){background:#40576c}
+.modeArt i:last-child{height:13px;background:linear-gradient(90deg,#40576c 24%,transparent 24% 27%,#30455b 27%)}
+.integration button{height:auto;white-space:normal;padding:7px 10px;margin:2px 6px 4px 0;border:1px solid var(--bd);border-radius:5px;max-width:100%;overflow-wrap:anywhere}
+#integrationFields[hidden]{display:none}
+.recommended{display:block;color:var(--blue);font-size:11px;margin-top:4px}
+.light .recommended{color:#07589d}
+#diagnosis>div{padding:7px 10px;margin-top:4px;border-inline-start:3px solid #38b99a;background:#38b99a10}
+#diagnosis>.problem{border-color:#e4a344;background:#e4a34414}
+.integration .integrationActions{display:flex;align-items:stretch;flex-flow:row wrap;gap:6px;margin:10px 0}
+.integrationActions button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:32px;margin:0;padding:6px 10px;font:inherit;line-height:1.35}
+.integrationActions #integrationMore{color:var(--blue);background:transparent}
+.light .integrationActions #integrationMore{color:#07589d}
+.integrationActions #restoreNative{margin-inline-start:auto;border-color:transparent;background:transparent;color:var(--dim);font-size:12px}
+.integrationActions #restoreNative:hover,.integrationActions #integrationMore:hover{background:#4897ef20;color:inherit;border-color:var(--bd)}
+.integration{container-type:inline-size}
+@container(max-width:645px){
+ .integrationActions #restoreNative{width:100%;margin:0;justify-content:flex-start;padding-inline:0}
+ .integrationActions button:not(#restoreNative){flex:1}
+}
+#integrationFields .panel{margin:8px 0}

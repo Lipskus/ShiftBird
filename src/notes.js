@@ -104,7 +104,7 @@
    const edit=()=>editNote(d,w.gMessage);
    const add=state.add(button(d,"note",tr("Notatka","Note"),edit));
    add.classList.add("cbHeaderAction");
-   (state.headerActions||head).append(add);
+   (state.headerActions||id(d,"header-view-toolbar")||head).append(add);
    if(o.ai){const ai=state.add(aiButton(d,state,"read",()=>w.gMessage));ai.classList.add("cbHeaderAction");add.after(ai);}
    const toggle=button(d,"toggleNote",tr("Prywatna notatka","Private note"),()=>show(text.hidden));
    const show=open=>{text.hidden=!open;toggle.setAttribute("aria-expanded",String(open));};

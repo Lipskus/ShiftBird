@@ -4,6 +4,43 @@ const navs=["Wygląd i zachowanie","Układ wiadomości","Lista wiadomości","Czy
 const symbolsNav=["sun","grid","box","mail","bars","templates","grid","box","mail"];
 const names={actionLayout:"Rozmieszczenie akcji",smartThreads:"Rozszerzone wątki w tabeli i wizytówkach",tabSwitcher:"Przełącznik kart na pasku narzędzi",datePlace:"Data w dolnym podglądzie i osobnym oknie",threadView:"Widok rozmowy",threadAvatar:"Awatary w rozmowie",expandUnread:"Rozwijaj wątki z nieprzeczytanymi wiadomościami",compact:"Kompaktowe odstępy",balanceColumns:"Automatyczne proporcje kolumn",hideSpaces:"Ukryj boczny pasek modułów w poczcie",darkText:"Ciemne tło zwykłego tekstu w ciemnym motywie",doubleClick:"Dwuklik otwiera osobne okno",rememberSizes:"Zapamiętuj rozmiary paneli",rememberLayout:"Zapamiętuj ostatni układ",compactHeader:"Kompaktowy nagłówek wiadomości",quick:"Szybka odpowiedź pod wiadomością",timeSent:"Wysłano",timeReceived:"Odebrano",timeDifference:"Różnica czasu",timeZone:"Strefa czasowa",avatars:"Awatary",excerpt:"Fragment treści",cardTags:"Etykiety",labels:"Pokaż nazwy przycisków, gdy jest miejsce",atCursor:"Wstaw w miejscu kursora",confirmTemplate:"Podgląd przed wstawieniem",lang:"Język dodatku",tabs:"Pasek kart",theme:"Motyw",headerButtons:"Przyciski nagłówka wiadomości",classic:"Lista wiadomości",group:"Bieżący folder",layout:"Układ wiadomości"};
 const keys=[["theme","lang","tabs","tabSwitcher","hideSpaces","darkText"],["layout","rememberSizes","rememberLayout","doubleClick"],["classic","density","stripe","layout"],["datePlace","multi","headerFace","recipients","headBar","headerButtons","compactHeader","quick","timeZone"],["actionLayout","buttons","labels","showMenu","showTools","showFolder","searchPlace","spacing"],["atCursor","confirmTemplate"],["balanceColumns"],["avatars","faceSize","faces","showMail","excerpt","cardTags"],["smartThreads","threadView","threadAvatar","group","expandUnread","history","lines","counts","sentItems","latest","quotes"]];
+let customizedHeader=false;
+function selectIntegration(mode){
+ Object.assign(draft,integrationPreset(mode));
+ if(mode==="hybrid"&&customizedHeader)draft.replaceHeader=false;
+}
+const integrationKeys=Object.keys(integrations.hybrid);
+keys[0].push("integration",...integrationKeys);
+Object.assign(names,{integration:"Integracja z Thunderbirdem",hideDuplicates:"Ukrywaj powielone przyciski",keepExtensions:"Zachowaj przyciski innych rozszerzeń",replaceMain:"Zastąp główny pasek narzędzi",replaceReader:"Zastąp pasek osobnego okna wiadomości",replaceCompose:"Użyj układu ShiftBird przy pisaniu",replaceHeader:"Użyj nagłówka ShiftBird"});
+const modeNames={shiftbird:"ShiftBird",hybrid:"Hybrydowy",native:"Natywny",legacy:"ShiftBird 1.1"};
+async function runDiagnostics(){
+ const button=el("diagnose"),out=el("diagnosis");
+ const labels={main:"Pasek narzędzi",preview:"Podgląd",reader:"Osobne okna",compose:"Nowa wiadomość",
+   clip:"Ucięta zawartość",overlap:"Nakładanie przycisków",duplicate:"Powielony przycisk",missing:"Brak paska"};
+ button.disabled=true;out.textContent="…";
+ try{
+  const result=JSON.parse(await api.classicBird.layout("diagnose"));
+  out.replaceChildren();
+  for(const area of new Set(result.map(row=>row[0]))){
+   const issues=[...new Set(result.filter(row=>row[0]===area).flatMap(row=>row.slice(1)))];
+   const row=document.createElement("div");
+   row.className=issues.length?"problem":"";
+   row.textContent=t(labels[area])+" · "+(issues.length?issues.map(key=>t(labels[key])).join(", "):t("Brak wykrytych problemów"));
+   out.append(row);
+  }
+  if(!result.length)out.textContent=t("Brak widocznych pasków");
+ }catch{out.textContent=t("Błąd");}
+ finally{button.disabled=false;}
+}
+function integrationPanel(wizard=false){
+ const cards=["shiftbird","hybrid","native"].map((key,i)=>{
+  const desc=t(["Pełny układ ShiftBird","Własne przyciski i narzędzia ShiftBird","Paski i nagłówek Thunderbirda"][i]);
+  return '<label class="tile2 modeCard"><span class="modeArt '+key+'" aria-hidden="true"><i></i><i></i><i></i></span><span class="row"><input type="radio" name="integration" value="'+key+'">'+t(modeNames[key])+'</span>'+(i===0?'<strong class="recommended">'+t("Zalecany")+'</strong>':"")+'<span class="dim">'+desc+'</span></label>';
+ }).join("");
+ const legacy=draft.integration==="legacy"?" · ShiftBird 1.1":"";
+ return '<section class="integration">'+'<div class="smalltitle">'+t(names.integration)+legacy+'</div>'+'<div class="tiles">'+cards+'</div>'+
+ (wizard?"":'<div class="integrationActions"><button type="button" id="integrationMore" aria-expanded="false" aria-controls="integrationFields"></button><button type="button" id="diagnose" aria-controls="diagnosis">'+ico("check",15)+t("Sprawdź interfejs")+'</button><button type="button" id="restoreNative">'+t("Przywróć paski i nagłówek Thunderbirda")+'</button></div><div id="integrationFields" hidden>'+panel(...integrationKeys)+'</div><div id="diagnosis" role="status" aria-live="polite"></div>')+'</section>';
+}
 const layouts={right:"Podgląd po prawej",bottom:"Podgląd na dole",window:"Osobne okna"};
 const groups={keep:"Bez zmian",date:"Według daty",thread:"Konwersacje",flat:"Bez grupowania"};
 const nav=el("menu"),box=el("controls"),example=el("example");
@@ -88,11 +125,11 @@ function tiles(k){
 }
 const templatePanel=()=>'<button class="primary large" id="add">'+ico("templates")+t("Zarządzaj szablonami tekstowymi i HTML")+'</button><br>'+panel("atCursor","confirmTemplate");
 function screen(){
- if(step===0)return ["cards","table","keep"].map((v,i)=>'<label class="choice">'+ico(["box","grid","monitor"][i],24)+'<div><b>'+t(["Wizytówki","Lista w formie tabeli","Zachowaj układ Thunderbirda"][i])+'</b><span class="dim">'+t(["Podgląd po prawej","Podgląd na dole","Bez zmian"][i])+'</span></div><input class="end" type="radio" name="profile" value="'+v+'"></label>').join("")+panel("lang");
+ if(step===0)return ["cards","table","keep"].map((v,i)=>'<label class="choice">'+ico(["box","grid","monitor"][i],24)+'<div><b>'+t(["Wizytówki","Lista w formie tabeli","Zachowaj układ Thunderbirda"][i])+'</b><span class="dim">'+t(["Podgląd po prawej","Podgląd na dole","Bez zmian"][i])+'</span></div><input class="end" type="radio" name="profile" value="'+v+'"></label>').join("")+integrationPanel(true)+panel("lang");
  if(step===1)return tiles("theme")+(profile==="keep"?panel("tabs"):tiles("layout")+panel(...(draft.classic?["compact","balanceColumns"]:["compact","avatars","excerpt"])));
- if(step===2)return heading("Ustawienia")+'<div class="panel">'+[["box","Lista wiadomości",profile==="keep"?"Bez zmian":draft.classic?"Lista w formie tabeli":"Wizytówki"],["grid","Układ wiadomości",profile==="keep"?"Bez zmian":layouts[draft.layout]],["sun","Motyw",{light:"Jasny",dark:"Ciemny",system:"Systemowy"}[draft.theme]],["mail","Język dodatku",draft.lang==="auto"?"Automatyczny":draft.lang.toUpperCase()]].map(([k,a,v])=>'<div class="sum">'+ico(k)+t(a)+'<b>'+t(v)+'</b></div>').join("")+'</div>';
+ if(step===2)return heading("Ustawienia")+'<div class="panel">'+[["bars",names.integration,modeNames[draft.integration]],["box","Lista wiadomości",profile==="keep"?"Bez zmian":draft.classic?"Lista w formie tabeli":"Wizytówki"],["grid","Układ wiadomości",profile==="keep"?"Bez zmian":layouts[draft.layout]],["sun","Motyw",{light:"Jasny",dark:"Ciemny",system:"Systemowy"}[draft.theme]],["mail","Język dodatku",draft.lang==="auto"?"Automatyczny":draft.lang.toUpperCase()]].map(([k,a,v])=>'<div class="sum">'+ico(k)+t(a)+'<b>'+t(v)+'</b></div>').join("")+'</div>';
  return [
- ()=>tiles("theme")+heading("Ustawienia")+panel("lang","tabs","tabSwitcher","hideSpaces")+panel("darkText"),
+ ()=>integrationPanel()+tiles("theme")+heading("Ustawienia")+panel("lang","tabs","tabSwitcher","hideSpaces")+panel("darkText"),
  ()=>tiles("layout")+panel("rememberLayout","rememberSizes","doubleClick")+'<div class="subtle">F8　·　'+t("Podgląd")+'　　 Enter　·　'+t("Osobne okna")+'</div>',
  listSetup,
  ()=>panel("datePlace","multi","headerFace","recipients","headBar")+panel("headerButtons","compactHeader","quick")+heading("Oś czasu wiadomości")+'<div id="timeline">'+panel("timeZone")+'</div>',
@@ -127,18 +164,25 @@ function tools(){
   renderUI(label,ico(k,15));label.append(tr(...actions[k]),b);item.append(handle,label);list.append(item);
  }
 }
+let aiVisible=false,aiLoaded=false;
+function focusAssistant(){
+ el("lookup").value="";aiVisible=true;render();
+ el("sbAssistant").focus({preventScroll:true});
+}
 function filter(){
  const q=el("lookup").value.toLocaleLowerCase().trim();
  let first=-1;
  [...nav.children].forEach(btn=>{
-  if(btn.id==="sbAssistant"){btn.hidden=!btn.textContent.toLowerCase().includes(q);return;}
+  if(btn.id==="sbAssistant"){btn.hidden=![btn.textContent,...Array.from(el("aiPanel").querySelectorAll("[data-t]"),x=>x.textContent)].join(" ").toLowerCase().includes(q);return;}
   const i=Number(btn.dataset.section);
-  const words=[navs[i],...keys[i].map(k=>names[k]),...(i===4?Object.values(actions).map(a=>tr(...a)):[]),...(i===2?["Wizytówki","Lista w formie tabeli",...Object.values(groups)]:[]),...(i===3?["Oś czasu wiadomości"]:[])];
+  const words=[navs[i],...(i===0?["Sprawdź interfejs",...Object.values(modeNames)]:[]),...keys[i].map(k=>names[k]),...(i===4?Object.values(actions).map(a=>tr(...a)):[]),...(i===2?["Wizytówki","Lista w formie tabeli",...Object.values(groups)]:[]),...(i===3?["Oś czasu wiadomości"]:[])];
   btn.hidden=!words.filter(Boolean).map(t).join(" ").toLocaleLowerCase().includes(q);
   if(!btn.hidden&&first<0)first=i;
  });
- if(first>=0&&el("nav"+section).hidden){section=first;render();}
- el("status").textContent=first<0?t("Brak wyników."):"";
+ const foundAI=!el("sbAssistant").hidden;
+ if(first<0&&foundAI&&!aiVisible&&step<0){aiVisible=true;render();}
+ else if(first>=0&&(aiVisible?!foundAI:el("nav"+section).hidden)){aiVisible=false;section=first;render();}
+ el("status").textContent=first<0&&!foundAI?t("Brak wyników."):"";
 }
 let folderContext;
 async function refreshFolder(){
@@ -160,28 +204,48 @@ document.addEventListener("visibilitychange",()=>{
 });
 function render(){
  const wiz=step>=0;
+ const showAI=aiVisible&&!wiz;
+ el("aiPanel").hidden=el("aiActions").hidden=!showAI;
+ document.querySelector(".columns").hidden=el("standardActions").hidden=showAI;
  document.body.classList.toggle("wizard",wiz);
  lang=resolveLang(draft);
  const steps=["Wybierz widok poczty","Wygląd i zachowanie","Podsumowanie"];
  renderUI(el("steps"),wiz?'<div class="progress">'+steps.map((s,i)=>'<div class="step '+(step===i?"current":step>i?"done":"")+'"><span class="num">'+(step>i?ico("check",15):i+1)+'</span>'+t(s)+'</div>').join('<div class="bridge"></div>')+'</div>':"");
  el("caption").textContent=t(wiz?"Pierwsze uruchomienie":"Ustawienia");
  document.title=el("caption").textContent+" · ShiftBird";
- el("heading").textContent=t(wiz?steps[step]:navs[section]);
+ el("heading").textContent=showAI?"ShiftBird AI":t(wiz?steps[step]:navs[section]);
  el("lookup").placeholder=t("Szukaj");el("lookup").setAttribute("aria-label",t("Szukaj"));
  nav.replaceChildren();
  for(const i of [0,1,2,6,7,8,3,4,5]){
   const s=navs[i];
-  const b=node("button",null,"navlink"+(section===i?" chosen":""));
+  const b=node("button",null,"navlink"+(!showAI&&section===i?" chosen":""));
   renderUI(b,ico(symbolsNav[i])+t(s));b.id="nav"+i;
   b.dataset.section=i;
-  if(section===i)b.setAttribute("aria-current","page");
-  b.onclick=()=>{section=i;render();el("nav"+i).focus({preventScroll:true});};
+  if(!showAI&&section===i)b.setAttribute("aria-current","page");
+  b.onclick=()=>{aiVisible=false;section=i;render();el("nav"+i).focus({preventScroll:true});};
   nav.append(b);
  }
  const ai=node("button",null,"navlink");ai.id="sbAssistant";
- renderUI(ai,ico("magic")+"ShiftBird AI");ai.onclick=()=>api.tabs.create({url:api.runtime.getURL("ai/settings.html")});nav.append(ai);
+ renderUI(ai,ico("magic")+"ShiftBird AI");ai.onclick=focusAssistant;nav.append(ai);
+ if(showAI){
+  ai.classList.add("chosen");ai.setAttribute("aria-current","page");
+  if(!aiLoaded){aiLoaded=true;initAssistant();}
+ }
  renderUI(el("wizard"),ico("magic")+t("Uruchom kreator"));
+ const advanced=el("integrationFields")?.hidden===false;
  renderUI(box,screen());applyTheme(draft);
+ if(el("diagnose")){el("diagnose").onclick=runDiagnostics;el("diagnose").title=t("Test na chwilę otworzy kartę poczty.");}
+ if(el("integrationMore")){
+  const show=on=>{
+   el("integrationFields").hidden=!on;
+   el("integrationMore").setAttribute("aria-expanded",String(on));
+   el("integrationMore").textContent=t("Opcje integracji")+(on?" ▴":" ▾");
+  };
+  show(advanced);
+  el("integrationMore").onclick=()=>show(el("integrationFields").hidden);
+  el("restoreNative").onclick=()=>{selectIntegration("native");render();el("save").focus();};
+  for(const key of integrationKeys)el(key).disabled=draft.integration==="native";
+ }
  if(el("colList"))loadCols().catch(()=>{});
  for(const b of box.querySelectorAll("[data-list]"))b.onclick=()=>{
   draft.classic=b.dataset.list==="true";
@@ -210,11 +274,11 @@ function preview(){
  if(el("doubleClick"))el("doubleClick").disabled=draft.layout==="window";
  const n=step===2?3:step>=0?2:section;
  if(el("excerpt"))el("excerpt").disabled=draft.compact;
- const plan=messageActions(draft);
+ const plan=messageActions({...draft,headBar:draft.headBar&&draft.replaceHeader});
  const extra={note:["Notatka","Note"],dots:["Więcej","More"],advanced:["Widok","View"]};
  const button=(k,label)=>'<button data-preview-action="'+k+'" tabindex="-1">'+ico(k,15)+(label?'<span>'+tr(...(actions[k]||extra[k]))+'</span>':"")+'</button>';
  const main=draft.layout==="window"?draft.buttons:plan.main;
- const tools='<div class="pvbar">'+main.map((k,i)=>button(k,draft.labels&&i<2)).join("")+'</div>';
+ const tools=draft.integration==="native"?'<div class="title">Thunderbird</div>':'<div class="pvbar">'+main.map((k,i)=>button(k,draft.labels&&i<2)).join("")+'</div>';
  const list=["Tomasz Mazur","Marta Nowak","Paweł Wiśniewski","Karolina Wójcik","Anna Lis"].map((s,i)=>{
   const pl=lang==="pl",subject=(pl?["Aktualizacja harmonogramu","Plan rejsu i rezerwacja miejsc","Spotkanie w biurze portu","Faktura za postój","Zapytanie o wolne miejsce"]:["Schedule update","Marina reservation","Meeting at the harbour","Invoice","Availability"])[i];
   const stamp='<time>'+["10:24","10:18","09:52","09:14","08:03"][i]+'</time>';
@@ -246,6 +310,7 @@ function preview(){
   if(draft.recipients&&!draft.compactHeader)html=html.replace("</p>",'<br><small class="dim">'+(cbLanguages[lang]?.messageTo||"Do")+'　Biuro Mariny ⌄　'+tr("DW","Cc")+' 2 ⌄'+'</small></p>');
   if(!draft.multi)html=html.replace("<header>",'<header style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">');
  }
+ if(n===4&&draft.integration==="native"||n===3&&!draft.replaceHeader)html='<div class="title">Thunderbird</div><div class="letterbody">'+t("Paski i nagłówek Thunderbirda")+'</div>';
  renderUI(example,heading("Podgląd")+'<div class="preview" inert>'+html+'</div>'+(n===2&&draft.excerpt&&!draft.classic?'<div class="subtle">'+t("Fragment treści")+" · "+t("Tylko lokalne dane")+'</div>':""));
  const demo=example.querySelector(".preview");
  if(n===3){
@@ -266,6 +331,14 @@ function preview(){
 light.onchange=()=>{if(draft)preview();};
 box.onchange=e=>{
  const x=e.target,k=x.name||x.id;el("status").textContent="";
+ if(k==="integration"){
+  selectIntegration(x.value);
+  render();box.querySelector('input[name=integration]:checked').focus();return;
+ }
+ if(integrationKeys.includes(k)&&draft.integration==="legacy"){
+  draft.integration="hybrid";
+  if(k!=="keepExtensions")draft.keepExtensions=true;
+ }
  if(k==="profile"){
   profile=x.value;
   draft.classic=profile==="keep"?previous.classic:profile==="table";
@@ -275,7 +348,7 @@ box.onchange=e=>{
  else draft[k]=x.type==="checkbox"?x.checked:k==="classic"?x.value==="true":x.value;
  if(k==="density")draft.compact=draft.density==="compact";
  if(k==="compact"||k==="profile")draft.density=draft.compact?"compact":"standard";
- if(k==="lang")render();else preview();
+ if(k==="lang"||integrationKeys.includes(k)&&!box.querySelector("input[name=integration]:checked"))render();else preview();
 };
 function start(auto=false){
  previous=structuredClone(draft);step=0;profile=auto?"table":draft.classic?"table":"cards";if(auto)Object.assign(draft,{classic:true,layout:"bottom",compact:true,density:"compact"});
@@ -294,6 +367,7 @@ el("reset").onclick=async()=>{
   if(welcome){await closeWelcome();return;}
  }else{
   for(const k of keys[section])draft[k]=structuredClone(k==="layout"?"bottom":k==="group"?"keep":defaults[k]);
+  if(section===0)selectIntegration("shiftbird");
   if(section===6){dirty=false;delete draft.widths[uri];}
   if(section===2)draft.compact=true;
   if(section===4)draft.order=Object.keys(actions);
@@ -334,7 +408,7 @@ el("save").onclick=async()=>{
   const save={options,manualColumns:!options.balanceColumns};
   if(!options.rememberLayout)save.layoutChoice=null;
   else if(change||!base.rememberLayout)save.layoutChoice={mode:activeLayout,lastSide:activeLayout==="window"?base.layout:activeLayout};
-  await api.storage.local.set(save);
+  await safeLocal.set(save);
   draft.group="keep";base=structuredClone(draft);
   if(step===2&&welcome){await closeWelcome();return;}
   if(step===2)step=-1;
@@ -344,15 +418,16 @@ el("save").onclick=async()=>{
 };
 function focusTimeline(){
  if(!draft||step>=0)return;
- el("lookup").value="";section=3;render();el("timeZone").focus();
+ aiVisible=false;el("lookup").value="";section=3;render();el("timeZone").focus();
 }
 api.runtime.onMessage.addListener(msg=>{
  if(msg.type!=="optionsRoute"||!draft||busy)return;
- if(msg.route==="wizard"||msg.route==="welcome"){
+ if(msg.route==="welcome"){
   if(step<0)start();
   return;
  }
  if(step>=0){draft=previous;step=-1;welcome=false;render();}
+ if(msg.route==="ai")focusAssistant();
  if(msg.route==="timeline")focusTimeline();
 });
 const port=api.runtime.connect({name:"layout-view"});
@@ -364,6 +439,7 @@ port.onMessage.addListener(({mode})=>{
 });
 async function initializeOptions(){
  const o=await prefs();
+ customizedHeader=await hasCustomHeader();
  activeLayout=await api.classicBird.layout("current");
  if(o.nativeList)o.classic=(await api.classicBird.layout("view"))==="table";
  if(o.nativeDensity)o.compact=(await api.classicBird.layout("density"))==="compact";
@@ -371,7 +447,7 @@ async function initializeOptions(){
  const order=[...new Set([...(o.order||o.buttons),...Object.keys(actions)])].filter(k=>Object.hasOwn(actions,k));
  draft={...o,order,layout:activeLayout,group:"keep"};base=structuredClone(draft);
  if(welcome)start(true);
- else if(location.hash==="#wizard")start();
+ else if(location.hash==="#ai")focusAssistant();
  else if(location.hash==="#timeline")focusTimeline();
  else render();
 }
@@ -389,5 +465,12 @@ el("coffee").addEventListener("click",async event=>{
  catch{
   fallback.textContent=tr("Skopiuj adres do przeglądarki", "Copy this address into your browser")+" — "+url;
   fallback.hidden=false;
+ }
+});
+window.addEventListener("hashchange",()=>{
+ if(!draft||busy)return;
+ if(location.hash==="#ai"||location.hash==="#timeline"){
+  if(step>=0){draft=previous;step=-1;welcome=false;}
+  if(location.hash==="#ai")focusAssistant();else focusTimeline();
  }
 });

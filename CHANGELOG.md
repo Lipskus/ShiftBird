@@ -1,5 +1,29 @@
 # Changes
 
+## 1.3.0
+
+- Open Settings directly. Run setup from the sidebar after installation.
+- Embed AI preferences in the same settings page. Replace the credential removal toggle with a confirmation button.
+
+- Add header comparisons, negative body and full-text filters and separate To, Cc and Bcc fields.
+- Restore AI model choices and allow encrypted credential storage. Validate custom prompts and group integration controls.
+- Migrate private extension data to Thunderbird profile encryption. Back up your closed profile before upgrading.
+
+- Provide a dedicated search profile toolbar with new, update, save as, restore and delete actions. Keep empty conditions in saved templates and remember the selected profile.
+- Preserve the active form when pressing F7 again. Stop pending searches and clear stale results when switching profiles.
+- Validate folder selection, date ranges and duplicate names. Submit profile names with Enter. Collapse criteria to expand the results area.
+
+## 1.2.1
+
+- Start new installations in the recommended ShiftBird mode, even when setup is skipped. Keep existing preferences, including 1.2.0 installations that skipped setup.
+- Add a manual, local toolbar check in Appearance and behavior. No extension inventory, extra permissions or background monitoring.
+
+## 1.2.0
+
+- Choose Hybrid, ShiftBird or Native during setup and under Appearance and behavior. Upgrades keep the 1.1 toolbar layout until a preset or integration setting is changed.
+- Configure duplicate buttons, extension controls, main and reader bars, compose layout and message header independently. Hybrid honors an existing Thunderbird header customization.
+- Restore native toolbars and header without resetting stored toolbar order. Same extension ID and permissions as 1.1.4.
+
 ## 1.1.4
 
 - Remove the spreadsheet date and copy button from message and conversation date details. Keep sent time, received time and elapsed time. Escape returns focus to the timestamp.
@@ -48,7 +72,7 @@
 - Preview matches across the current folder, current mailbox or all mailboxes as you type or switch scopes.
 - Show the result count for multi-folder searches. Keep one search button, Enter for full search and F7 for criteria.
 
- 
+
 ## 1.0.4
 
 - Filter the current folder while typing. Press Enter or click the right-hand magnifier for a search across the selected scope.
