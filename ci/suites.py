@@ -4,5 +4,5 @@ SUITES = {
     "reading": ["smime", "recipients", "recipients --headers", "html_privacy",
                 "html_thread", "thread_subject", "signature", "signature --dialogs --light"],
     "layout": ["actions smart", "actions smart --light", "scale --peer", "scale --peer --dark"],
-    "integration": ["upgrade", "integration", "integration --custom", "lifecycle"],
+    "integration": ["upgrade", "ai_restart --from-130", "integration", "integration --custom", "lifecycle"],
 }

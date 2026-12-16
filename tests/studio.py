@@ -14,7 +14,12 @@ with sync_playwright() as pw:
  p.set_default_timeout(3000)
  errors=[];p.on('pageerror',lambda e: errors.append(str(e)))
  p.add_init_script("""window.data={options:{snippets:[{title:'Stary',body:'Tekst'}]}};
- window.browser={i18n:{getUILanguage:()=>'pl'},storage:{onChanged:{addListener(){}},local:{get:async()=>data,set:async o=>Object.assign(data,structuredClone(o))}},accounts:{list:async()=>[]},addressBooks:{list:async()=>[{id:'test',name:'Test',contacts:[],mailingLists:[]}]}};
+ // Opaque test handles stand in for the native profile service.
+ const vault=new Map();
+ window.browser={classicBird:{protect:async(open,value)=>{
+  if(open)return vault.get(value);
+  const handle=crypto.randomUUID();vault.set(handle,value);return handle;
+ }},i18n:{getUILanguage:()=>'pl'},storage:{onChanged:{addListener(){}},local:{get:async()=>data,set:async o=>Object.assign(data,structuredClone(o))}},accounts:{list:async()=>[]},addressBooks:{list:async()=>[{id:'test',name:'Test',contacts:[],mailingLists:[]}]}};
  """)
  p.goto((root/'templates.html').as_uri())
  p.wait_for_selector('.entry')
@@ -28,8 +33,9 @@ with sync_playwright() as pw:
  p.click('[data-val=code]');p.fill('#source','<p><b>Zażółć</b></p><img src="https://example.com/a"><script>abc</script><a href="javascript:x" onclick="x()">ok</a>')
  p.click('[data-val=preview]');assert p.inner_text('#rich b')=='Zażółć'
  p.click('[data-act=save]');p.wait_for_selector('.entry:nth-child(2)')
- assert p.evaluate('data.library.items[0].html')=='<p><b>Zażółć</b></p><a>ok</a>'
- assert p.evaluate('data.library.items[1].body')=='Tekst'
+ assert p.evaluate('data.library.sbSealed===1 && !JSON.stringify(data.library).includes("Oferta")')
+ assert p.evaluate('async()=> (await safeLocal.get("library")).library.items[0].html')=='<p><b>Zażółć</b></p><a>ok</a>'
+ assert p.evaluate('async()=> (await safeLocal.get("library")).library.items[1].body')=='Tekst'
  p.goto((root/'contacts.html').as_uri());p.click('[data-act=import]')
  assert p.evaluate('''() => parseCSV('a;b\\r\\n"ab;cd";"1\\n2"',';')''')==[['a','b'],['ab;cd','1\n2']]
  for content,ext in [('BEGIN:VCARD\r\nVERSION:3.0\r\nN:Nowak;Łukasz;;;\r\nEMAIL:user@example.test\r\nEND:VCARD','vcf'),('dn: uid=x\ngivenName:: xYF1a2Fzeg==\nsn: Nowak\nmail: user@example.test','ldif'),('Imię;Nazwisko;E-mail\nŁukasz;Nowak;user@example.test','csv')]:

@@ -31,7 +31,7 @@ def scenario(test, version):
     for pattern in ("promo-*.png", version + "*.png"):
         for path in Path(".").glob(pattern):
             path.replace(report / (test + "-" + path.name))
-    native = Path(version + ("restart" if test == "ai_restart" else "") + ".log")
+    native = Path(version + ("restart" if script == "ai_restart" else "") + ".log")
     if native.exists():
         native = native.replace(report / f"{test}-thunderbird.log")
         if errors.search(native.read_text(errors="replace")):

@@ -142,3 +142,5 @@ one issue per channel. Close it once verified. If issue creation is disabled, us
 [Quality roadmap](qa-roadmap.md) · [Extended runs](https://github.com/Lipskus/ShiftBird/actions/workflows/regression.yml)
 
 On relevant pushes, Mondays at 06:47 UTC and manual dispatch, six native jobs split reading, layout and integration across ESR and release. A separate Chromium job runs four mocked-page suites including 1,368 combinations (19 states × 3 sizes × 2 themes × 12 languages). Review each suite separately from the four-channel compatibility run.
+
+Run `node tests/search-match.cjs` for header predicate edge cases. The extended integration suite also starts from the SHA-256-pinned 1.3.0 package in downloads and reopens its profile with the current build. Both copies contain a test-only driver. It checks private settings, notes and key access across a restart, distinct from a signed store update. Above 162 the historical fixture also receives a test-only ceiling override.

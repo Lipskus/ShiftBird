@@ -1,6 +1,7 @@
 """From the project directory run python tests/ai_restart.py 162.0 with Thunderbird unpacked under 162.0/thunderbird/ and the XPI in dist/."""
 from pathlib import Path
 from package_path import xpi, offline
+import hashlib
 import tempfile,sys,time,json,base64,socket,subprocess,os
 from email.message import EmailMessage
 from email.policy import SMTP
@@ -30,7 +31,7 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
    if i==3:m.add_attachment(b'Berth B12',maintype='text',subtype='plain',filename='Rezerwacja.txt')
    f.write(b'From - Mon Dec 14 12:00:00 2026\r\n'+m.as_bytes()+b'\r\n')
  for expected in ["QA-STORED","QA-RESTORED"]:
-  p=subprocess.Popen([v+'/thunderbird/thunderbird','-headless','-no-remote','-profile',str(root),'--marionette','--remote-allow-system-access'],env=dict(os.environ,MOZ_REMOTE_ALLOW_SYSTEM_ACCESS='1',MOZ_HEADLESS_WIDTH='1920',MOZ_HEADLESS_HEIGHT='1080'),stdout=open(v+'restart.log','w'),stderr=subprocess.STDOUT)
+  p=subprocess.Popen([v+'/thunderbird/thunderbird','-headless','-no-remote','-profile',str(root),'--marionette','--remote-allow-system-access'],env=dict(os.environ,MOZ_REMOTE_ALLOW_SYSTEM_ACCESS='1',MOZ_HEADLESS_WIDTH='1920',MOZ_HEADLESS_HEIGHT='1080'),stdout=open(v+'restart.log','w' if expected=='QA-STORED' else 'a'),stderr=subprocess.STDOUT)
   try:
    for _ in range(80):
     try:s=socket.create_connection(('127.0.0.1',port),timeout=15);break
@@ -57,9 +58,19 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
    def m(code):return js('const b=a.messageBrowser.contentWindow,m=b.document,h=m.querySelector("#messageHeader"),q=k=>m.querySelector(k);'+code)
    import zipfile
    pkg=root/'fixture.xpi'
-   with zipfile.ZipFile(xpi) as z,zipfile.ZipFile(pkg,'w') as dst:
+   package=xpi
+   if "--from-130" in sys.argv and expected=="QA-STORED":
+    package=Path("downloads/ShiftBird-1.3.0.xpi")
+    assert hashlib.sha256(package.read_bytes()).hexdigest()=="a2c0c74e1c396dd4b288cad40c716fae76561a371df35826b9fa98d8b0245bf0"
+   print(expected,package)
+   with zipfile.ZipFile(package) as z,zipfile.ZipFile(pkg,'w') as dst:
     for name in z.namelist():
      data=z.read(name)
+     if name=="manifest.json" and package!=xpi and int(v.split(".")[0])>162:
+      manifest=json.loads(data)
+      manifest["browser_specific_settings"]["gecko"]["strict_max_version"]=v.split(".")[0]+".*"
+      data=json.dumps(manifest).encode()
+      print("Test-only ceiling override for historical fixture")
      if name=="background.js":data+=b'\nsetTimeout(()=>panel("options","ai"),2400);'
      if name=="options.html":data=data+b'<script defer src="driver.js"></script>'
      dst.writestr(name,data)

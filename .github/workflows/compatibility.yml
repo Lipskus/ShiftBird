@@ -51,6 +51,7 @@ jobs:
           python3 tests/policy.py
           python3 tests/cache.py
           node tests/action-plan.cjs
+          node tests/search-match.cjs
           node tests/ai.cjs
           node tests/integration-prefs.cjs
           python3 ci/thunderbird.py prepare
