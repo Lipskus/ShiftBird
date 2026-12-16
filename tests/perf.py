@@ -21,6 +21,10 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
  box=root/'Mail/Local Folders';box.mkdir(parents=True)
  prefs={'marionette.port':port,'ui.systemUsesDarkTheme':int(not light),'mail.rights.version':999,'mail.shell.checkDefaultClient':False,'mail.provider.enabled':False,'mail.accountmanager.accounts':'account1','mail.accountmanager.localfoldersserver':'server1','mail.accountmanager.defaultaccount':'account1','mail.account.account1.server':'server1','mail.server.server1.hostname':'Local Folders','mail.server.server1.userName':'nobody','mail.server.server1.type':'none','mail.server.server1.directory':str(box),'mail.server.server1.directory-rel':'[ProfD]Mail/Local Folders','mail.threadpane.listview':1,'mail.pane_config.dynamic':0,'mailnews.start_page.enabled':False,'datareporting.policy.dataSubmissionPolicyBypassNotification':True,'mail.biff.show_alert':False,'mailnews.default_view_flags':1,'mail.account.account1.identities':'id1','mail.identity.id1.useremail':'biuro@example.test','mail.identity.id1.fullName':'Biuro','mail.identity.id1.valid':True}
  (box/'Target').touch()
+ diagnostic=bench and "--diagnose" in sys.argv
+ if diagnostic:
+  indexer=os.environ["SB_INDEX"]=="1"
+  prefs["mailnews.database.global.indexer.enabled"]=indexer
  offline(prefs)
  (root/'user.js').write_text(''.join('user_pref('+json.dumps(k)+','+json.dumps(val)+');\n' for k,val in prefs.items()))
  with (box/'Marina').open('wb') as f:
@@ -56,6 +60,12 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
   send('Marionette:SetContext',value='chrome')
   def js(code):
    return send('WebDriver:ExecuteScript',script='const w=Services.wm.getMostRecentWindow("mail:3pane"),d=w.document,t=d.getElementById("tabmail"),a=t.currentAbout3Pane;'+code,args=[],newSandbox=True,sandbox='system')['value']
+  if diagnostic:
+   sys.path.insert(0,"qa")
+   from selection import compare
+   base=Path("benchmark-reference")
+   compare(js,send,root,count,{"A":base/("probe.xpi" if (base/"probe.xpi").exists() else "dist/ShiftBird-1.3.1.xpi"),"B":xpi},os.environ["SB_ORDER"],indexer)
+   sys.exit(0)
   def m(code):return js('const b=a.messageBrowser.contentWindow,m=b.document,h=m.querySelector("#messageHeader"),q=k=>m.querySelector(k);'+code)
   import zipfile
   pkg=root/'fixture.xpi'
