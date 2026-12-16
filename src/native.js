@@ -420,8 +420,10 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
    const divider=d.createXULElement("menuseparator");popup.append(divider);
    state.updateAccount=()=>{
     const s=account();
-    one.disabled=!s||s.type==="none";
-    one.setAttribute("label",tr("Bieżące konto","Current account")+(one.disabled?"":" · "+s.prettyName));
+    const disabled=!s||s.type==="none";
+    if(one.disabled!==disabled)one.disabled=disabled;
+    const label=tr("Bieżące konto","Current account")+(disabled?"":" · "+s.prettyName);
+    if(one.getAttribute("label")!==label)one.setAttribute("label",label);
    };
    popup.addEventListener("popupshowing",()=>{
     while(divider.nextSibling)divider.nextSibling.remove();
@@ -553,14 +555,12 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
    if(date.toDateString()===today.toDateString())return time;
    return new Intl.DateTimeFormat(o.lang,{day:"2-digit",month:"2-digit",year:"numeric"}).format(date)+" "+time;
   }
-  function dateControl(line,msg,rawSent){
-   const {sent,received,main}=stampData(msg,rawSent);
+  function dateControl(line,msg,rawSent,stamp=stampData(msg,rawSent)){
+   const {sent,received,main}=stamp;
    const text=headerStamp(main);
    if(!text)return false;
    const d=line.ownerDocument,w=d.defaultView;
    const showSent=sent>0,showReceived=received>0;
-   const full=new Intl.DateTimeFormat(o.lang,{day:"2-digit",month:"2-digit",year:"numeric"});
-   const clock=new Intl.DateTimeFormat(o.lang,{hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23",timeZoneName:o.timeZone?"short":undefined});
    const trigger=make(d,"button","cbDay",text),popup=make(d,"div","cbDateInfo");
    trigger.type="button";trigger.title=new Intl.DateTimeFormat(o.lang,{dateStyle:"long"}).format(main);
    trigger.setAttribute("aria-haspopup","dialog");trigger.setAttribute("aria-expanded","false");
@@ -569,14 +569,23 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
     const row=make(d,"div",cls);
     row.append(make(d,"span","",label),make(d,"strong","",value));popup.append(row);
    };
-   const stamp=v=>(full.format(v)+"  ")+clock.format(v);
+   // Format the detailed values only on first open. Keep the compact
+   // trigger and the missing-value indicators available immediately.
    popup.append(make(d,"b","cbDateTitle",trigger.title));
-   add("cbSent",tr("Wysłano","Sent"),showSent?stamp(sent):"—");
-   add("cbReceived",tr("Odebrano","Received"),showReceived?stamp(received):"—");
-   if(showSent&&showReceived&&received>=sent){
-    const sec=Math.floor((received-sent)/1000);
-    add("cbElapsed",tr("Różnica czasu","Time difference"),[Math.floor(sec/86400),Math.floor(sec/3600)%24,Math.floor(sec/60)%60,sec%60].map((n,i)=>n||(!sec&&i===3)?new Intl.NumberFormat(o.lang,{style:"unit",unit:["day","hour","minute","second"][i],unitDisplay:"short"}).format(n):"").filter(Boolean).join(" "));
-   }else add("cbElapsed",tr("Różnica czasu","Time difference"),"—");
+   add("cbSent",tr("Wysłano","Sent"),showSent?"":"—");
+   add("cbReceived",tr("Odebrano","Received"),showReceived?"":"—");
+   add("cbElapsed",tr("Różnica czasu","Time difference"),"—");
+   function details(){
+    const full=new Intl.DateTimeFormat(o.lang,{day:"2-digit",month:"2-digit",year:"numeric"});
+    const clock=new Intl.DateTimeFormat(o.lang,{hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23",timeZoneName:o.timeZone?"short":undefined});
+    const stamp=v=>full.format(v)+"  "+clock.format(v);
+    if(showSent)popup.querySelector(".cbSent strong").textContent=stamp(sent);
+    if(showReceived)popup.querySelector(".cbReceived strong").textContent=stamp(received);
+    if(showSent&&showReceived&&received>=sent){
+     const sec=Math.floor((received-sent)/1000);
+     popup.querySelector(".cbElapsed strong").textContent=[Math.floor(sec/86400),Math.floor(sec/3600)%24,Math.floor(sec/60)%60,sec%60].map((n,i)=>n||(!sec&&i===3)?new Intl.NumberFormat(o.lang,{style:"unit",unit:["day","hour","minute","second"][i],unitDisplay:"short"}).format(n):"").filter(Boolean).join(" ");
+    }
+   }
    popup.tabIndex=-1;
    trigger.popoverTargetElement=popup;
    trigger.onclick=e=>{
@@ -592,11 +601,15 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
     const edge=trigger.closest("#messageHeader")?.getBoundingClientRect().bottom||r.bottom;
     popup.style.top=Math.max(4,Math.min(w.innerHeight-popup.offsetHeight-5,Math.max(edge,r.bottom)+4))+"px";
    }
-   const resize=new w.ResizeObserver(position);
+   let resize;
    popup.addEventListener("beforetoggle",e=>{
+    if(e.newState==="open"&&!resize){
+     details();
+     resize=new w.ResizeObserver(position);
+    }
     trigger.setAttribute("aria-expanded",String(e.newState==="open"));
     if(e.newState==="open")resize.observe(d.documentElement);
-    else resize.disconnect();
+    else resize?.disconnect();
    });
    popup.onkeydown=e=>{if(e.key==="Escape"){e.preventDefault();e.stopPropagation();popup.hidePopover();trigger.focus({preventScroll:true});}};
    line.append(trigger,popup);return true;
@@ -619,16 +632,24 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
    }
    readingLayout(w,state,h,meta,line,controls,fields,toggle);
    h.setAttribute("cb-modern","");
+   let displayed;
    function clear(){
-    line.replaceChildren();line.hidden=true;h.removeAttribute("cb-timed");
+    displayed=null;
+    if(line.firstChild)line.replaceChildren();
+    if(!line.hidden)line.hidden=true;
+    h.removeAttribute("cb-timed");
    }
    function render(){
-    clear();
     const msg=w.gMessage, data=w.currentHeaderData;
-    if(!msg||!data)return;
+    if(!msg||!data)return clear();
     const raw=data.date?.headerValue;
     const sent=raw?Date.parse(raw):NaN;
-    if(!dateControl(line,msg,sent))return;
+    const stamp=stampData(msg,sent);
+    if(displayed&&displayed.uri===w.gMessageURI&&line.firstChild&&
+       ["sent","received","main"].every(k=>Object.is(displayed[k],stamp[k])))return;
+    clear();
+    if(!dateControl(line,msg,sent,stamp))return;
+    displayed={...stamp,uri:w.gMessageURI};
     line.hidden=false;
     h.setAttribute("cb-timed","");
    }
@@ -850,7 +871,7 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
      if(!toolbar.isConnected||!h.clientWidth)return;
      const sizes=mode==="icons"||Math.max(toolbar.clientWidth,toolbar.parentElement.clientWidth)<=680&&w.innerWidth<1120?["icons","tiny"]:["full","trim","short","pair","icons","tiny"];
      for(const size of sizes){
-      h.setAttribute("cb-buttons",size);
+      if(h.getAttribute("cb-buttons")!==size)h.setAttribute("cb-buttons",size);
       if(toolbar.scrollWidth>toolbar.clientWidth+1)continue;
       if(!Array.from(toolbar.querySelectorAll(".toolbarbutton-text,.cbBtn>span")).some(el=>el.clientWidth&&el.scrollWidth>el.clientWidth+1))break;
      }
@@ -911,7 +932,8 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
    state.unload.push(()=>size.disconnect());
    fit();
    state.syncThreads=()=>{
-    b.disabled=!w.gDBView||!w.gFolder||w.gFolder.isServer||!w.sortController;
+    const disabled=!w.gDBView||!w.gFolder||w.gFolder.isServer||!w.sortController;
+    if(b.disabled!==disabled)b.disabled=disabled;
     pressed(b,!b.disabled&&threaded());
    };
    state.syncThreads();
@@ -1002,11 +1024,19 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
    }
    const rendered=new WeakMap();
    const expanded=new Set();
+   // Only narrow a batch when the tree structure and view are stable.
+   // Folder switches, sort, recycled rows, MIME completions and expansion
+   // invalidate the entire visible window, never the entire mailbox.
+   let full=true,lastView,lastCount;
+   const dirty=new Set();
    state.listen(w,"folderURIChanged",()=>{expanded.clear();queue();});
    const refresh=()=>{
     frame=0;
-    state.syncThreads?.();
     const view=w.gDBView;
+    const all=full||lastView!==view||lastCount!==view?.rowCount||o.expandUnread;
+    const changed=all?null:[...dirty].filter(row=>tree.contains(row));
+    dirty.clear();full=false;lastView=view;lastCount=view?.rowCount;
+    if(all)state.syncThreads?.();
     if(o.expandUnread&&view&&w.gViewWrapper?.showThreaded&&!w.gViewWrapper.showGroupedBySort){
      const rows=Array.from(tree.querySelectorAll('tr[is^="thread-"]')).reverse();
      for(const row of rows){
@@ -1020,10 +1050,12 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
       }catch{/* Rows can disappear during filtering. */}
      }
     }
-    if(o.smartThreads)for(const row of tree.querySelectorAll("tr.table-layout,tr.card-layout")){
+    const rows=changed||tree.querySelectorAll("tr.table-layout,tr.card-layout");
+    if(o.smartThreads)for(const row of rows){
      try{decorate(view,row);}catch{clearThread(row);}
     }
-    for(const row of tree.querySelectorAll("tr.card-layout")){
+    for(const row of rows){
+     if(!row.classList.contains("card-layout"))continue;
      const cell=row.querySelector(".card-container");
      if(!cell)continue;
      const dummy=row.dataset.properties?.split(" ").includes("dummy");
@@ -1061,14 +1093,27 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
      syncText(line,"cb-snippet",text);
     }
    };
-   const queue=()=>{if(!disposed&&!frame)frame=w.requestAnimationFrame(refresh);};
+   const queue=records=>{
+    if(disposed)return;
+    if(!Array.isArray(records))full=true;
+    if(!full)for(const record of records){
+     if(record.attributeName==="aria-expanded"||record.attributeName==="rows"||record.attributeName==="id"){
+      full=true;break;
+     }
+     const node=record.target;
+     const row=(node.nodeType===1?node:node.parentElement)?.closest("tr.table-layout,tr.card-layout");
+     if(!row||!tree.contains(row)){full=true;break;}
+     dirty.add(row);
+    }
+    if(!frame)frame=w.requestAnimationFrame(refresh);
+   };
    tree.toggleAttribute("cb-no-tags",!o.cardTags);
    const watcher=new w.MutationObserver(queue);
    watcher.observe(tree,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:["data-properties","rows","aria-expanded","id"]});
    queue();
    state.unload.push(()=>{
     watcher.disconnect();if(frame)w.cancelAnimationFrame(frame);
-    disposed=true;pending.clear();excerpts.clear();photos.clear();photoChars=0;expanded.clear();
+    disposed=true;dirty.clear();lastView=null;pending.clear();excerpts.clear();photos.clear();photoChars=0;expanded.clear();
     tree.querySelectorAll("[cb-branch]").forEach(clearThread);
     tree.removeAttribute("cb-no-tags");
     for(const el of tree.querySelectorAll("[cb-label],.card-container")){
@@ -1230,7 +1275,8 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
      const describe=()=>{
       const title=scope.value==="selected"?tr("Wybierz skrzynki (Enter)","Choose mailboxes (Enter)"):
        input.value.trim()?tr("Szukaj teraz (Enter)","Search now (Enter)"):tr("Otwórz wyszukiwarkę (Enter)","Open finder (Enter)");
-      go.title=title;go.setAttribute("aria-label",title);
+      if(go.title!==title)go.title=title;
+      if(go.getAttribute("aria-label")!==title)go.setAttribute("aria-label",title);
      };
      const sync=()=>{
       if(input.value!==model.text)input.value=model.text;
@@ -1251,7 +1297,7 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
   function positionSearch(w,st,a){
    const fallback=st.fallback;
    if(!fallback||o.integration==="native")return;
-   if(st.titleSearch){fallback.field.hidden=!a;fallback.sync();return;}
+   if(st.titleSearch){if(fallback.field.hidden===!!a)fallback.field.hidden=!a;fallback.sync();return;}
    if(o.searchPlace==="bar"){fallback.sync();return;}
    let lower=false;
    if(a){
@@ -1766,7 +1812,7 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
      const pending=[...requests.values()].some(r=>r.uri===uri);
      if(openReply)openReply.disabled=pending;
      for(const b of actions.querySelectorAll("button"))b.disabled=pending;
-     if(!input.value&&input.hidden)expand(false);
+     if(!input.value&&input.hidden&&toggle.getAttribute("aria-expanded")!=="false")expand(false);
      const hide=!uri||!w.gMessage?.folder;if(row.hidden!==hide)row.hidden=hide;
      if(state.uri!==uri){state.uri=uri;input.value=drafts.get(uri)||"";expand(false);}
      if(openReply)openReply.hidden=hide||!input.value.trim();
@@ -2036,7 +2082,8 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
      list.forEach((v,i)=>{const opt=make(d,"option","",v);opt.value=i;s.select.append(opt);});
     }
     if(s.select){
-     s.select.hidden=!o.tabSwitcher||list.length<2;
+     const hidden=!o.tabSwitcher||list.length<2;
+     if(s.select.hidden!==hidden)s.select.hidden=hidden;
      const i=tm.tabInfo.indexOf(tm.currentTabInfo);
      if(s.select.selectedIndex!==i&&d.activeElement!==s.select)s.select.selectedIndex=i;
      const caption=list[s.select.selectedIndex]||list[i]||tr("Okno","Window");

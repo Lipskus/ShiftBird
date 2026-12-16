@@ -8,6 +8,10 @@ v=sys.argv[1]
 bench="--bench" in sys.argv
 count=int(os.getenv("SB_COUNT","3000")) if bench else 3000
 enabled="--clean" not in sys.argv
+reference="--reference" in sys.argv
+if reference:
+ assert bench and enabled
+ xpi=Path("benchmark-reference")/("probe.xpi" if (Path("benchmark-reference")/"probe.xpi").is_file() else "dist/ShiftBird-1.3.1.xpi")
 import hashlib,statistics
 digest=hashlib.sha256()
 light='--light' in sys.argv
@@ -68,7 +72,7 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
    sys.path.insert(0,"qa")
    from workload import measure
    results=measure(js,p,box,count,enabled,8245,int(os.getenv("SB_ITERATIONS","100")),int(os.getenv("SB_SECONDS","0")))
-   results.update(startup_to_marionette_ms=ready*1000,dataset=digest.hexdigest(),version=v)
+   results.update(reference=reference,xpi_sha256=hashlib.sha256(xpi.read_bytes()).hexdigest() if enabled else None,startup_to_marionette_ms=ready*1000,dataset=digest.hexdigest(),version=v)
   else:
    js('a.displayFolder("mailbox://nobody@Local%20Folders/Marina")');time.sleep(4)
   def f7():
@@ -87,7 +91,7 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
     results["search_p95_ms"]=max(r[2] for r in values[1:])
   if enabled:f7()
   if bench:
-   Path(f"report/bench-{count}-{int(enabled)}.json").write_text(json.dumps(results,indent=2))
+   Path(f"report/bench-{count}-{2 if reference else int(enabled)}.json").write_text(json.dumps(results,indent=2))
  finally:
   try:send('Marionette:Quit',flags=['eForceQuit']);p.wait(timeout=4)
   except:p.terminate();p.wait()

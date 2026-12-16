@@ -28,6 +28,43 @@ def measure(js, proc, box, count, enabled, seed, iterations, duration):
     for _ in range(5):
         folder("Peer",1)
         metrics["switch_ms"].append(folder("Marina",count))
+    # Measure inside the client, excluding Marionette calls. Settle the
+    # virtual list before selecting. Two rAFs give one paint opportunity,
+    # not a guarantee of full message load.
+    for view in (0,1):
+        js(f'Services.prefs.setIntPref("mail.threadpane.listview",{view})')
+        time.sleep(.25)
+        split=random.Random(seed+view)
+        indices=[split.randrange(count) for _ in range(24)]
+        js("""
+          const indices="""+json.dumps(indices)+""", tree=a.threadTree;
+          const out=a.__sbBench={scroll:[],select:[],done:false};
+          const frame=()=>new Promise(resolve=>a.requestAnimationFrame(resolve));
+          (async()=>{
+           for(const n of indices){
+            await frame();
+            let start=a.performance.now();
+            tree.scrollToIndex(n,true);
+            await frame();await frame();
+            out.scroll.push(a.performance.now()-start);
+            start=a.performance.now();
+            tree.selectedIndex=n;
+            await frame();await frame();
+            if(tree.selectedIndex!==n)throw Error("Wrong selection");
+            out.select.push(a.performance.now()-start);
+           }
+           out.done=true;
+          })().catch(()=>{out.error=true;out.done=true;});
+        """)
+        deadline=start()+90
+        while not js("return a.__sbBench.done"):
+            if start()>deadline:raise TimeoutError("Split interaction")
+            time.sleep(.2)
+        data=js("const result=a.__sbBench;delete a.__sbBench;return result")
+        assert not data.get("error")
+        for op in ("scroll","select"):
+            assert len(data[op])==len(indices)
+            metrics[f"{op}_view{view}_ms"]=data[op][4:]
     t0=start()
     i=0
     while i<iterations or start()-t0<duration:

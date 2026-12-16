@@ -7,7 +7,7 @@
    const identity=h.messageId||[h.messageSize,h.recipients,h.subject];
    return JSON.stringify([h.folder.server.key,identity,h.date,h.author]);
   }
-  const noteText=h=>notes.get(noteKey(h))||"";
+  const noteText=h=>notes.size ? (notes.get(noteKey(h))||"") : "";
   let registered=false;
   function registerNotes(){
    columns.addCustomColumn(col,{name:tr("Notatka","Note"),hidden:false,resizable:true,

@@ -154,7 +154,7 @@ Use [the acceptance register](qa-acceptance.md) to review coverage and [the road
 | [Data and delivery](https://github.com/Lipskus/ShiftBird/actions/workflows/quality.yml) | Relevant pushes, Monday 07:04, manual | Two independent builds, permission checks, provider and data fault tests, ephemeral signature fixtures, MIME, offline searches, SMTP and upgrades |
 | [Desktop clients](https://github.com/Lipskus/ShiftBird/actions/workflows/desktop.yml) | Client source or runner changes, Monday 07:18, manual | Verified Windows and macOS stable builds. Search profiles, simulated drag and settings restart using synthetic profiles |
 | [Visual regression](https://github.com/Lipskus/ShiftBird/actions/workflows/visual.yml) | UI or visual test changes, Monday 06:19, manual | Forced-colors and keyboard checks, navigation stress and before/after images for changed pages |
-| [Native scale and endurance](https://github.com/Lipskus/ShiftBird/actions/workflows/bench.yml) | Benchmark changes, first day of each month 02:39, manual | Five sizes, two orders, per-run metrics. Additional two-hour soak monthly or by manual selection |
+| [Native scale and endurance](https://github.com/Lipskus/ShiftBird/actions/workflows/bench.yml) | Source or benchmark changes, first day of each month 02:39, manual | Five sizes, three profiles, two orders, per-run metrics. Additional two-hour soak monthly or by manual selection |
 | [Review candidate](https://github.com/Lipskus/ShiftBird/actions/workflows/review.yml) | Manual, main only | Conservative check of six workflows at one SHA. Confirm any remaining manual checks separately |
 
 ### Fast checks
@@ -172,3 +172,11 @@ python3 qa/corpus.py
 The native tests use loopback for local test infrastructure and Marionette. Do not direct them at a personal profile or pass production credentials. The SMTP sink never relays. Python fixtures check IMAP and POP wire data before writing messages into separate disposable stores. This does not exercise Thunderbird's complete server synchronization stack. The paired benchmark compares end-to-end automation latency, including Marionette overhead. It is not a direct measure of repaint time. Compare both orders and inspect the raw samples before assigning a performance defect.
 
 Failures in compatibility checks are grouped by channel. The separate triage workflow groups failures of other suites by workflow, linking to failed jobs without ingesting untrusted output. It does not update the add-on store or deploy anything.
+
+### Selection and scroll diagnostics
+
+Each runner compares a clean client, the original ShiftBird 1.3.1 at `6ebd5c6` and the candidate on the same local dataset. The second pass reverses the order. The driver validates the input digest, version, seed, iteration count and XPI hashes across passes. Compare the candidate to both controls. A smaller gap to the clean client is desirable even with a faster candidate.
+
+- `interaction_ms` retains the combined scroll, selection and automation round trip. The split warm-up runs before this series. Compare within a run.
+- `scroll_viewN_ms` and `select_viewN_ms` run inside Thunderbird for both list preferences (0 and 1). Each operation waits for two animation frames, allowing a repaint before the next operation. Four warm-up samples per view are excluded. This measures a frame opportunity, not completion of MIME loading or remote images.
+- Warnings require both orders to exceed the limit and an absolute difference of at least 2 ms (2 KiB for memory). Against the pinned extension the threshold is 10% for medians and 20% for p95. Against the clean client interaction medians target 10% (5% for 100k), other metrics 20%. Inspect tail latency and rerun before attributing noisy results to a change. Search uses the same six queries per enabled profile, discarding the first.

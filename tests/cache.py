@@ -69,3 +69,31 @@ for(const i of [0,1,2]){
 }
 console.log("PASS: row reuse and stable decorations");
 ''')
+
+# Run the production observer queue and refresh on a synthetic virtual tree.
+subprocess.run(['node'],check=True,text=True,input='''
+const assert=require("node:assert/strict");
+let next=0,frame=0,disposed=false,scans=0,visited=[];
+const o={smartThreads:true},state={listen(){}};
+const w={gDBView:{rowCount:40000},requestAnimationFrame:()=>++next};
+const rows=Array.from({length:60},(_,index)=>({index,nodeType:1,closest(){return this},classList:{contains:()=>false}}));
+const tree={contains:row=>rows.includes(row),querySelectorAll:()=>{scans++;return rows}};
+function decorate(view,row){visited.push(row.index)}
+function clearThread(){throw Error("unexpected reset")}
+'''+extract('   const expanded=new Set();','   tree.toggleAttribute("cb-no-tags"')+'''
+queue();refresh();
+assert.equal(scans,1);assert.equal(visited.length,60);
+visited=[];
+for(let i=0;i<100;i++)queue([{target:rows[5],attributeName:"data-properties"}]);
+queue([{target:{nodeType:3,parentElement:rows[2]}}]);
+assert.equal(next,2);refresh();
+assert.deepEqual(visited,[5,2]);assert.equal(scans,1);
+for(const event of [{target:rows[4],attributeName:"aria-expanded"},{target:rows[3],attributeName:"id"},{target:{nodeType:1,closest:()=>null}}]){
+ visited=[];queue([event]);refresh();assert.equal(visited.length,60);
+}
+visited=[];queue([{target:rows[7]}]);w.gDBView={rowCount:40000};refresh();assert.equal(visited.length,60);
+visited=[];queue([{target:rows[9]}]);rows.splice(9,1);refresh();assert.equal(visited.length,0);
+queue();refresh();assert.equal(visited.length,59);
+const prior=next;disposed=true;queue();assert.equal(next,prior);
+console.log("PASS: localized changes, coalescing, invalidation, removed rows and disposal");
+''')

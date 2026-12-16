@@ -165,13 +165,14 @@
    h.setAttribute("cb-reader",byRecipient?"inline":"below");
    meta.prepend(fold);
    const opened=new Set();
-   let message,groups=[];
+   let message,groups=[],addressKey;
    const updateFiles=()=>{
     const n=w.currentAttachments?.filter(a=>!a.isDeleted).length||0;
+    if(n===0&&!count.firstChild)return;
+    if(n&&count.firstChild===attachment&&attachment.querySelector("span").textContent===String(n))return;
     count.replaceChildren();
     if(n){
      attachment.querySelector("span").textContent=String(n);
-     attachment.title=attachment.getAttribute("aria-label")||"";
      attachment.setAttribute("aria-label",tr("Załączniki","Attachments")+" "+n);
      attachment.title=attachment.getAttribute("aria-label");
      count.append(attachment);
@@ -191,21 +192,28 @@
    }
    const reset=()=>{
     view.querySelectorAll(":popover-open").forEach(el=>el.hidePopover());
-    message=null;groups=[];opened.clear();fold.replaceChildren();count.replaceChildren();sync();
+    message=null;addressKey=undefined;groups=[];opened.clear();fold.replaceChildren();count.replaceChildren();sync();
     h.removeAttribute("cb-foldable");h.removeAttribute("cb-groups");
    };
    function update(){
     const m=w.gMessage;
     if(!m)return reset();
     if(message!==w.gMessageURI){reset();message=w.gMessageURI;}
-    groups=o.recipients?recipientGroups(m,w.currentHeaderData):[];
-    for(const k of opened)if(!groups.some(g=>g.key===k))opened.delete(k);
-    recipientButtons(fold,groups,opened,sync,m);
-    for(const btn of fold.querySelectorAll("button"))btn.setAttribute("aria-controls","expanded"+btn.dataset.group+"Row");
-    if(fold.firstChild?.dataset.group&&groups.some(g=>g.key==="reply-to"))fold.firstChild.setAttribute("aria-controls",fold.firstChild.getAttribute("aria-controls")+" expandedreply-toRow");
+    // EndHeaders and MsgLoaded can describe the same recipients. Rebuild
+    // only for new values, including late Reply-To, Cc and Bcc headers.
+    const data=w.currentHeaderData;
+    const key=!o.recipients?"":data?JSON.stringify(["to","cc","bcc","reply-to"].map(k=>data[k]?.headerValue)):null;
+    if(key===null||key!==addressKey){
+     groups=o.recipients?recipientGroups(m,w.currentHeaderData):[];
+     for(const k of opened)if(!groups.some(g=>g.key===k))opened.delete(k);
+     recipientButtons(fold,groups,opened,sync,m);
+     for(const btn of fold.querySelectorAll("button"))btn.setAttribute("aria-controls","expanded"+btn.dataset.group+"Row");
+     if(fold.firstChild?.dataset.group&&groups.some(g=>g.key==="reply-to"))fold.firstChild.setAttribute("aria-controls",fold.firstChild.getAttribute("aria-controls")+" expandedreply-toRow");
+     addressKey=key;
+    }
     h.toggleAttribute("cb-foldable",true);
     const title=id(d,"expandedsubjectBox");
-    if(title)title.title=title.textContent.trim();
+    if(title&&title.title!==title.textContent.trim())title.title=title.textContent.trim();
     sync();updateFiles();
    }
    const listener={onStartHeaders:reset,onEndHeaders:update,onEndAttachments:updateFiles};
