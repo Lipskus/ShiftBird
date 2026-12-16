@@ -1,6 +1,6 @@
 # ShiftBird
 
-Development sources · 1.3.1 · [Compatibility checks](docs/testing.md#continuous-compatibility) · [Test coverage](docs/qa-acceptance.md)
+Development sources · 1.3.1 · [Compatibility checks](docs/testing.md#continuous-compatibility) · [Test coverage](docs/qa-acceptance.md) · [Architecture roadmap](docs/architecture-roadmap.md)
 
 **[Download ShiftBird 1.3.0 for Thunderbird](https://github.com/Lipskus/ShiftBird/raw/main/downloads/ShiftBird-1.3.0.xpi)** · [SHA-256](downloads/SHA256SUMS) · [Polski](README.pl.md) · [Buy me a coffee](https://buycoffee.to/lipskus)
 

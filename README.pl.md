@@ -1,6 +1,6 @@
 # ShiftBird
 
-Kod w repozytorium · 1.3.1 · [Testy zgodności](docs/testing.md#continuous-compatibility) · [Zakres testów](docs/qa-acceptance.md)
+Kod w repozytorium · 1.3.1 · [Testy zgodności](docs/testing.md#continuous-compatibility) · [Zakres testów](docs/qa-acceptance.md) · [Plan ograniczenia Experiment API](docs/architecture-roadmap.md)
 
 <p align="center">
   <a href="README.md">English</a> · <strong>Polski</strong> &nbsp; | &nbsp;
