@@ -152,7 +152,7 @@ Use [the acceptance register](qa-acceptance.md) to review coverage and [the road
 | Workflow | Trigger | Evidence |
 |---|---|---|
 | [Data and delivery](https://github.com/Lipskus/ShiftBird/actions/workflows/quality.yml) | Relevant pushes, Monday 07:04, manual | Two independent builds, permission checks, provider and data fault tests, ephemeral signature fixtures, MIME, offline searches, SMTP and upgrades |
-| [Desktop clients](https://github.com/Lipskus/ShiftBird/actions/workflows/desktop.yml) | Client source or runner changes, Monday 07:18, manual | Verified Windows and macOS stable builds. Search profiles, simulated drag and settings restart in headless mode |
+| [Desktop clients](https://github.com/Lipskus/ShiftBird/actions/workflows/desktop.yml) | Client source or runner changes, Monday 07:18, manual | Verified Windows and macOS stable builds. Search profiles, simulated drag and settings restart using synthetic profiles |
 | [Visual regression](https://github.com/Lipskus/ShiftBird/actions/workflows/visual.yml) | UI or visual test changes, Monday 06:19, manual | Forced-colors and keyboard checks, navigation stress and before/after images for changed pages |
 | [Native scale and endurance](https://github.com/Lipskus/ShiftBird/actions/workflows/bench.yml) | Benchmark changes, first day of each month 02:39, manual | Five sizes, two orders, per-run metrics. Additional two-hour soak monthly or by manual selection |
 | [Review candidate](https://github.com/Lipskus/ShiftBird/actions/workflows/review.yml) | Manual, main only | Conservative check of six workflows at one SHA. Confirm any remaining manual checks separately |

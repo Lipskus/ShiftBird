@@ -23,6 +23,7 @@ def isolated(binary):
         server.probes=0
         threading.Thread(target=server.serve_forever,daemon=True).start()
         os.environ["SB_DENY_PROXY"]=str(server.server_address[1])
+        # Mail profiles also opt out of the system Contacts directory.
         os.environ["SB_DESKTOP_UI"]="1"
         try:
             yield [],Path.cwd()

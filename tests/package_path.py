@@ -13,6 +13,9 @@ def offline(prefs):
         port=int(os.environ["SB_DENY_PROXY"])
         assert 1024<=port<=65535
         prefs.update({
+            # Use only synthetic address books, never the system Contacts database.
+            "ldap_2.servers.osx.dirType":-1,
+            "gfx.webrender.software":True,
             "network.proxy.type":1,"network.proxy.no_proxies_on":"localhost,127.0.0.1",
             "network.proxy.failover_direct":False,"network.proxy.allow_hijacking_localhost":False,
             "network.dns.forceResolve":"127.0.0.1","network.trr.mode":5,
