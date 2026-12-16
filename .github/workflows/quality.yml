@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['src/**','qa/**','tests/sink.py','tests/mailboxes.py','tests/accounts_driver.js','tests/search_profiles.py','ci/suites.py','tests/drag.py','tests/ai_restart*','.github/workflows/quality.yml']
+    paths: ['src/**','qa/**','tests/recipients.py','tests/upgrade.py','tests/sink.py','tests/mailboxes.py','tests/accounts_driver.js','tests/search_profiles.py','ci/suites.py','tests/drag.py','tests/ai_restart*','.github/workflows/quality.yml']
   schedule:
     - cron: '4 7 * * 1'
 permissions:
@@ -19,6 +19,8 @@ jobs:
       - run: python3 qa/release.py
       - run: node --test qa/*.cjs
       - run: python3 qa/guard_test.py
+      - run: python3 qa/readiness_test.py
+      - run: python3 qa/corpus.py
       - run: bash ci/offline.sh python3 qa/signatures.py
       - run: python3 qa/artifacts.py report
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

@@ -32,6 +32,10 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
    if i==3:m.add_attachment(b'Berth B12',maintype='text',subtype='plain',filename='Rezerwacja.txt')
    if headers:optional_headers.populate(i,m)
    f.write(b'From - Mon Dec 14 12:00:00 2026\r\n'+m.as_bytes()+b'\r\n')
+ if "--corpus" in sys.argv:
+  sys.path.insert(0,"qa")
+  import corpus
+  corpus.seed(box)
  p=subprocess.Popen([v+'/thunderbird/thunderbird','-headless','-no-remote','-profile',str(root),'--marionette','--remote-allow-system-access'],env=dict(os.environ,MOZ_REMOTE_ALLOW_SYSTEM_ACCESS='1',MOZ_HEADLESS_WIDTH='1920',MOZ_HEADLESS_HEIGHT='1080'),stdout=open(v+'.log','w'),stderr=subprocess.STDOUT)
  try:
   for _ in range(80):
@@ -62,6 +66,9 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
   print(send('Addon:Install',path=os.path.abspath(xpi),temporary=True));time.sleep(2)
   print(js('w.resizeTo(1780,960);t.switchToTab(t.tabInfo[0]);return t.tabInfo.map(x=>x.title)'));time.sleep(.6)
   js('a.displayFolder("mailbox://nobody@Local%20Folders/Marina")');time.sleep(.8)
+  if "--corpus" in sys.argv:
+   corpus.inspect(js,m,shot)
+   sys.exit(0)
   js('a.sortController.sortThreaded()');time.sleep(.5)
   js('a.paneLayout.messagePaneSplitter.height=440;if(!a.gDBView.isContainerOpen(0))a.gDBView.toggleOpenState(0);a.threadTree.selectedIndex=2');time.sleep(.9)
   if headers:
