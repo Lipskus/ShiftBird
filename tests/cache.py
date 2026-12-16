@@ -125,3 +125,51 @@ change(h,620,155);flush();assert.equal(reads,4);
 mutate();state.unload[0]();mutate();assert.equal(pending.size,0);
 console.log("PASS: header batching, resize, same-width mutations and cleanup");
 ''')
+
+# Use setters that count *all* writes, including assigning the same value.
+subprocess.run(['node'],check=True,text=True,input='''
+const assert=require("node:assert/strict");
+let writes=0,events={};
+function element(){
+ const data={hidden:false,disabled:false,value:"",textContent:""};
+ return new Proxy(data,{set(t,k,v){writes++;t[k]=v;return true}});
+}
+const row=element(),input=element(),toggle=element(),actions=element(),openReply=element();
+const span=element(),button=element(),w={gMessageURI:"one",gMessage:{folder:{}}};
+const state={listen(el,name,fn){events[name]=fn}},drafts=new Map(),requests=new Map();
+const tr=(a,b)=>b,update=()=>{};
+input.addEventListener=(k,fn)=>events[k]=fn;
+toggle.querySelector=()=>span;
+toggle.getAttribute=k=>toggle[k];
+toggle.setAttribute=(k,v)=>toggle[k]=v;
+actions.querySelectorAll=()=>[button];
+'''+extract('    const visibility=(el,hidden)=>','    const reply=(mode="sender")')+'''
+sync();assert.equal(openReply.hidden,true);
+writes=0;
+for(let i=0;i<100;i++){w.gMessageURI="id"+i;sync()}
+assert.equal(writes,0);
+input.value="private draft";events.input();
+assert.equal(openReply.hidden,false);
+events.MsgLoading();assert.equal(openReply.hidden,true);
+w.gMessageURI="other";events.MsgLoaded();
+assert.equal(input.value,"");assert.equal(openReply.hidden,true);
+w.gMessageURI="id99";events.MsgLoaded();
+assert.equal(input.value,"private draft");assert.equal(openReply.hidden,false);
+requests.set(1,{uri:"id99"});sync();assert(openReply.disabled&&button.disabled);
+requests.clear();sync();assert(!openReply.disabled&&!button.disabled);
+console.log("PASS: empty drafts, visibility, draft isolation and pending state");
+''')
+
+subprocess.run(['node'],check=True,text=True,input=extract('  function routeActions(w,st,a)', '  function routeHeader(')+'''
+const assert=require("node:assert/strict");
+const reply={dataset:{action:"reply"},hidden:false,disabled:false};
+const id=()=>({querySelectorAll:()=>[reply]}),commands={reply:"cmd_reply"};
+const o={actionPlan:{moveReplies:true,replies:["reply"]}};
+let calls=0;
+const a={gDBView:{numSelected:1},messageBrowser:{hidden:false},
+ commandController:{isCommandEnabled(cmd){calls++;return false}}};
+routeActions({}, {}, a);assert(reply.hidden);assert.equal(calls,0);
+a.messageBrowser.hidden=true;
+routeActions({}, {}, a);assert(!reply.hidden&&reply.disabled);assert.equal(calls,1);
+console.log("PASS: command state refreshed when replies reappear");
+''')

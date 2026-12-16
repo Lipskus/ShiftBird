@@ -12,7 +12,7 @@ for i in range(3):
 print("###",size,"messages")
 print("| Measurement | Clean | Original | Current | vs original A / B | vs clean A / B |")
 print("|---|---:|---:|---:|---:|---:|")
-for key in ["switch_ms","interaction_ms","scroll_view0_ms","select_view0_ms","scroll_view1_ms","select_view1_ms","rss_kib","search_median_ms"]:
+for key in ["switch_ms","interaction_ms","interaction_view0_ms","interaction_view1_ms","scroll_view0_ms","select_view0_ms","scroll_view1_ms","select_view1_ms","rss_kib","search_median_ms"]:
     for stat in (["median","p95"] if key.startswith(("interaction","scroll","select")) else ["median"]):
         def read(d):
             return d[key][stat] if isinstance(d[key],dict) else d[key]
@@ -27,5 +27,10 @@ for key in ["switch_ms","interaction_ms","scroll_view0_ms","select_view0_ms","sc
         goal=.05 if size==100000 else .10
         x=f"{statistics.median(clean):.2f}" if clean else "—"
         print(f"| {key} {stat} | {x} | {statistics.median(original):.2f} | {statistics.median(now):.2f} | {change(original,'original',.10 if stat=='median' else .20)} | {change(clean,'clean',goal if stat=='median' and key.startswith(('interaction','scroll','select')) else .20)} |")
+print("\nView 0 = cards, view 1 = table. Combined measurements include automation.")
+for idx,row in enumerate(pairs,1):
+    for key in ("interaction_ms","interaction_view0_ms","interaction_view1_ms"):
+        print(f"- Round {idx} {key}, clean / original / current (ms): " +
+              " / ".join(f"{row[i][key]['median']:.2f}" for i in [0,2,1]))
 samples=[v[2] for pair in pairs for v in pair[1]["search_samples"][1:]]
 print(f"\nSearch median {statistics.median(samples)} ms, p95 {max(samples)} ms. Two warm-ups excluded.")

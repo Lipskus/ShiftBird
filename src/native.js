@@ -780,6 +780,9 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
    for(const b of bar.querySelectorAll(":scope>.cbBtn")){
     const k=b.dataset.action,reply=o.actionPlan.replies.includes(k);
     if(reply&&b.hidden!==hideReplies){b.hidden=hideReplies;changed=true;}
+    // The header handles replies while the main buttons are hidden. Recheck
+    // the native controller on the same pass that brings a button back.
+    if(reply&&hideReplies)continue;
     if(reply||["archive","fileTo","delete","spam","print"].includes(k)){
      const cmd=k==="fileTo"?"cmd_moveMessage":commands[k];
      const disabled=!count||(reply&&count>1)||!a.commandController?.isCommandEnabled(cmd);
@@ -1816,33 +1819,44 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
     }
     if(!o.quick)return state;
     const row=state.add(make(d,"div","cbQuick")),input=make(d,"textarea","cbDraft");
-    input.rows=1;input.placeholder=tr("Napisz szybką odpowiedź…   Ctrl+Enter otwiera edytor","Write a quick reply…   Ctrl+Enter opens the editor");
+    input.rows=3;input.placeholder=tr("Napisz szybką odpowiedź…   Ctrl+Enter otwiera edytor","Write a quick reply…   Ctrl+Enter opens the editor");
     input.setAttribute("aria-label",tr("Szybka odpowiedź","Quick reply"));
     let openReply;
     const toggle=button(d,"reply",tr("Szybka odpowiedź","Quick reply"),()=>expand(true));
     const actions=make(d,"div","cbQuickActions");
+    // The header observes visibility changes to measure its toolbar.
+    // Reassigning hidden on an already hidden review button can trigger
+    // a new layout pass even when switching between two empty drafts.
+    const visibility=(el,hidden)=>{if(el.hidden!==hidden)el.hidden=hidden;};
+    const review=()=>visibility(openReply,row.hidden||!input.value.trim());
+    const caption=toggle.querySelector("span");
     const expand=on=>{
-     toggle.hidden=on;toggle.setAttribute("aria-expanded",String(on));
-     actions.hidden=input.hidden=!on;
-     toggle.querySelector("span").textContent=tr("Szybka odpowiedź","Quick reply")+(input.value?tr(" · szkic"," · draft"):"");
+     visibility(toggle,on);
+     if(toggle.getAttribute("aria-expanded")!==String(on))toggle.setAttribute("aria-expanded",String(on));
+     visibility(actions,!on);visibility(input,!on);
+     const label=tr("Szybka odpowiedź","Quick reply")+(input.value?tr(" · szkic"," · draft"):"");
+     if(caption.textContent!==label)caption.textContent=label;
      if(on)input.focus();
     };
-    input.rows=3;
     expand(false);
     const sync=()=>{
      const uri=w.gMessageURI;
-     const pending=[...requests.values()].some(r=>r.uri===uri);
-     if(openReply)openReply.disabled=pending;
-     for(const b of actions.querySelectorAll("button"))b.disabled=pending;
-     if(!input.value&&input.hidden&&toggle.getAttribute("aria-expanded")!=="false")expand(false);
-     const hide=!uri||!w.gMessage?.folder;if(row.hidden!==hide)row.hidden=hide;
-     if(state.uri!==uri){state.uri=uri;input.value=drafts.get(uri)||"";expand(false);}
-     if(openReply)openReply.hidden=hide||!input.value.trim();
+     const pending=requests.size>0&&[...requests.values()].some(r=>r.uri===uri);
+     if(openReply.disabled!==pending)openReply.disabled=pending;
+     for(const b of actions.querySelectorAll("button"))if(b.disabled!==pending)b.disabled=pending;
+     visibility(row,!uri||!w.gMessage?.folder);
+     if(state.uri!==uri){
+      state.uri=uri;
+      const text=drafts.get(uri)||"";
+      if(input.value!==text)input.value=text;
+      expand(false);
+     }
+     review();
     };
     state.sync=sync;state.listen(w,"MsgLoaded",()=>{sync();update();});
-    state.listen(w,"MsgLoading",()=>{row.hidden=true;if(openReply)openReply.hidden=true;});
+    state.listen(w,"MsgLoading",()=>{visibility(row,true);review();});
     state.listen(input,"focus",sync);
-    input.addEventListener("input",()=>{if(input.value){drafts.set(state.uri,input.value);if(drafts.size>50)drafts.delete(drafts.keys().next().value);}else drafts.delete(state.uri);openReply.hidden=row.hidden||!input.value.trim();});
+    input.addEventListener("input",()=>{if(input.value){drafts.set(state.uri,input.value);if(drafts.size>50)drafts.delete(drafts.keys().next().value);}else drafts.delete(state.uri);review();});
     const reply=(mode="sender")=>{
      if(openReply.disabled)return;
      if(state.uri!==w.gMessageURI||!w.gMessage){warn(top,missing());return;}

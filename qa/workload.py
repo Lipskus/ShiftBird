@@ -65,6 +65,7 @@ def measure(js, proc, box, count, enabled, seed, iterations, duration):
         for op in ("scroll","select"):
             assert len(data[op])==len(indices)
             metrics[f"{op}_view{view}_ms"]=data[op][4:]
+    by_view=[[],[]]
     t0=start()
     i=0
     while i<iterations or start()-t0<duration:
@@ -81,6 +82,7 @@ def measure(js, proc, box, count, enabled, seed, iterations, duration):
         js(f'a.threadTree.scrollToIndex({n},true);a.threadTree.selectedIndex={n}')
         assert js("return a.threadTree.selectedIndex")==n
         metrics["interaction_ms"].append((start()-t)*1000)
+        by_view[view].append(metrics["interaction_ms"][-1])
         i+=1
         time.sleep(.035 if duration==0 else .25)
     metrics["rss_kib"].append(rss())
@@ -91,6 +93,8 @@ def measure(js, proc, box, count, enabled, seed, iterations, duration):
         size=file.seek(0,2)
     result=dict(enabled=enabled,seed=seed,count=count,iterations=i,first_open_ms=first,
                 machine=platform.platform(),bytes=size,elapsed=start()-t0)
+    for view,values in enumerate(by_view):
+        if values:metrics[f"interaction_view{view}_ms"]=values
     for key,values in metrics.items():
         result[key]=dict(median=statistics.median(values),p95=sorted(values)[math.ceil(.95*len(values))-1],
                          first=values[0],last=values[-1],max=max(values))

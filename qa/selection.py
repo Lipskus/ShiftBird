@@ -19,11 +19,8 @@ def instrument(package, dest):
                     ("window","function refresh(w){","\n  }\n  // One initial"),
                     ("actions","function routeActions(w,st,a){","\n  }\n  function routeHeader"),
                     ("addresses","function update(){\n    const m=w.gMessage;","\n   }\n   const listener"),
-                    ("history","function conversation(w,state,h){","\n  }\n  // Use Thunderbird")
+                    ("history","const render=()=>{\n    list.replaceChildren();","\n   };")
                 ]:
-                    if key=="history":
-                        begin='const render=()=>{\n    list.replaceChildren();'
-                        end='\n   };'
                     assert s.count(begin)==1,key
                     i=s.index(begin)+len(begin)
                     j=s.index(end,i)
