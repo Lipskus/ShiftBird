@@ -28,6 +28,14 @@ Each case needs a stable ID, risk, prerequisites, fixture, steps, expected outco
 - Before a release, rerun supported platforms with the actual candidate, check migrations and manually verify OS-specific gestures. A preview failure creates an investigation, not an automatic change in support.
 - Block release on reproducible data loss, privacy leaks, incorrect recipients, corrupt attachments, broken installation or failed mandatory supported-channel checks. An infrastructure failure means unverified. Record owner, linked issue and retest date for any waived minor defect.
 
+## Implementation and evidence
+
+[Acceptance register](qa-acceptance.md) · [Test instructions](testing.md)
+
+Desktop automation uses a verified Polish stable client on Windows and macOS, with synthetic inputs. Inspect each platform result individually. Firefox-style expansion of the manifest maximum only occurs on a disposable test copy. Historical 1.0.3, 1.1.4, 1.2.0, 1.2.1 and 1.3.0 packages use test drivers. The 1.2 series is archived under qa/fixtures for regression tests only. Hashes are pinned in tests/upgrade.py. Different-ID versions require a separate profile migration decision.
+
+The UI baseline is the source revision named in visual.yml. Review the before/after/difference images before changing the pinned SHA. Review paired measurements on the same runner. Startup to Marionette measures a clean host before temporary installation, not persisted extension startup. First-result timing is sampled in the test driver. The measured RSS covers the parent process. Use physical sign-off for system gestures, screen readers and store upgrades.
+
 ## Starting inventory
 
 The original CI runs date_ui, search_profiles, perf, drag and ai_restart plus package and Node checks. Existing standalone scripts for other scenarios need fresh execution against current sources. The browser suite uses mocked APIs; its layout matrix is distinct from native Thunderbird. A synthetic drag event is not a physical mouse gesture. The 3,000-message fixture verifies correctness and records timings without a performance threshold.

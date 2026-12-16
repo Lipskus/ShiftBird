@@ -144,3 +144,31 @@ one issue per channel. Close it once verified. If issue creation is disabled, us
 On relevant pushes, Mondays at 06:47 UTC and manual dispatch, six native jobs split reading, layout and integration across ESR and release. A separate Chromium job runs four mocked-page suites including 1,368 combinations (19 states × 3 sizes × 2 themes × 12 languages). Review each suite separately from the four-channel compatibility run.
 
 Run `node tests/search-match.cjs` for header predicate edge cases. The extended integration suite also starts from the SHA-256-pinned 1.3.0 package in downloads and reopens its profile with the current build. Both copies contain a test-only driver. It checks private settings, notes and key access across a restart, distinct from a signed store update. Above 162 the historical fixture also receives a test-only ceiling override.
+
+## Data, desktop, visual and performance jobs
+
+Use [the acceptance register](qa-acceptance.md) to review coverage and [the roadmap](qa-roadmap.md) for exclusions. All schedules use UTC. Scheduled execution depends on GitHub runner availability.
+
+| Workflow | Trigger | Evidence |
+|---|---|---|
+| [Data and delivery](https://github.com/Lipskus/ShiftBird/actions/workflows/quality.yml) | Relevant pushes, Monday 07:04, manual | Two independent builds, permission checks, provider and data fault tests, ephemeral signature fixtures, MIME, offline searches, SMTP and upgrades |
+| [Desktop clients](https://github.com/Lipskus/ShiftBird/actions/workflows/desktop.yml) | Client source or runner changes, Monday 07:18, manual | Verified Windows and macOS stable builds. Search profiles, simulated drag and settings restart in headless mode |
+| [Visual regression](https://github.com/Lipskus/ShiftBird/actions/workflows/visual.yml) | UI or visual test changes, Monday 06:19, manual | Forced-colors and keyboard checks, navigation stress and before/after images for changed pages |
+| [Native scale and endurance](https://github.com/Lipskus/ShiftBird/actions/workflows/bench.yml) | Benchmark changes, first day of each month 02:39, manual | Five sizes, two orders, per-run metrics. Additional two-hour soak monthly or by manual selection |
+| [Review candidate](https://github.com/Lipskus/ShiftBird/actions/workflows/review.yml) | Manual, main only | Conservative check of six workflows at one SHA. Confirm any remaining manual checks separately |
+
+### Fast checks
+
+Run from the root using Node 22+ and Python 3.12+. These use an in-memory provider, simulated faults, synthetic contacts and a clean copy of src.
+
+```sh
+node --test qa/*.cjs
+python3 qa/guard_test.py
+python3 qa/readiness_test.py
+python3 qa/release.py
+python3 qa/corpus.py
+```
+
+The native tests use loopback for local test infrastructure and Marionette. Do not direct them at a personal profile or pass production credentials. The SMTP sink never relays. Python fixtures check IMAP and POP wire data before writing messages into separate disposable stores. This does not exercise Thunderbird's complete server synchronization stack. The paired benchmark compares end-to-end automation latency, including Marionette overhead. It is not a direct measure of repaint time. Compare both orders and inspect the raw samples before assigning a performance defect.
+
+Failures in compatibility checks are grouped by channel. The separate triage workflow groups failures of other suites by workflow, linking to failed jobs without ingesting untrusted output. It does not update the add-on store or deploy anything.
