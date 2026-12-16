@@ -31,7 +31,10 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
    if i==3:m.add_attachment(b'Berth B12',maintype='text',subtype='plain',filename='Rezerwacja.txt')
    f.write(b'From - Mon Dec 14 12:00:00 2026\r\n'+m.as_bytes()+b'\r\n')
  for expected in ["QA-STORED","QA-RESTORED"]:
-  p=subprocess.Popen([os.getenv('SB_BINARY',v+'/thunderbird/thunderbird'),'-headless','-no-remote','-profile',str(root),'--marionette','--remote-allow-system-access'],env=dict(os.environ,MOZ_REMOTE_ALLOW_SYSTEM_ACCESS='1',MOZ_HEADLESS_WIDTH='1920',MOZ_HEADLESS_HEIGHT='1080'),stdout=open(v+'restart.log','w' if expected=='QA-STORED' else 'a'),stderr=subprocess.STDOUT)
+  binary=os.getenv("SB_BINARY",v+"/thunderbird/thunderbird")
+  if "--cross-client" in sys.argv and expected=="QA-STORED":binary=os.environ["ESR_BINARY"]
+  print("Client:",binary)
+  p=subprocess.Popen([binary,'-headless','-no-remote','-profile',str(root),'--marionette','--remote-allow-system-access'],env=dict(os.environ,MOZ_REMOTE_ALLOW_SYSTEM_ACCESS='1',MOZ_HEADLESS_WIDTH='1920',MOZ_HEADLESS_HEIGHT='1080'),stdout=open(v+'restart.log','w' if expected=='QA-STORED' else 'a'),stderr=subprocess.STDOUT)
   try:
    for _ in range(80):
     try:s=socket.create_connection(('127.0.0.1',port),timeout=15);break

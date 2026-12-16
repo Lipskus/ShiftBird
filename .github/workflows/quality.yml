@@ -1,0 +1,58 @@
+name: Data and delivery
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['src/**','qa/**','tests/sink.py','tests/drag.py','tests/ai_restart*','.github/workflows/quality.yml']
+  schedule:
+    - cron: '4 7 * * 1'
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - run: python3 qa/release.py
+      - run: node --test qa/*.cjs
+      - run: python3 qa/artifacts.py report
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: release-check-${{ github.run_attempt }}
+          path: report/release.json
+          retention-days: 14
+  mail:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Verify both clients
+        run: |
+          python3 build.py
+          for channel in esr stable; do
+            python3 ci/thunderbird.py resolve "$channel"
+            python3 ci/thunderbird.py install
+            cp report/build.json "report/$channel.json"
+          done
+          python3 ci/thunderbird.py prepare
+      - name: Verify local delivery and profile migration
+        run: |
+          esr=$(jq -r .version report/esr.json)
+          bash ci/offline.sh env ESR_BINARY="$PWD/$esr/thunderbird/thunderbird" python3 ci/run.py delivery
+      - name: Screen artifacts
+        id: screen
+        if: always()
+        run: |
+          python3 qa/artifacts.py report
+          if test -f report/summary.md; then cat report/summary.md >> "$GITHUB_STEP_SUMMARY"; fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always() && steps.screen.outcome == 'success'
+        with:
+          name: delivery-${{ github.run_attempt }}
+          path: report/
+          retention-days: 14

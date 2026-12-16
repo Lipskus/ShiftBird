@@ -72,8 +72,12 @@ jobs:
           else
             echo "Incomplete run. Check failed step in Actions." | tee report/incomplete.txt >> "$GITHUB_STEP_SUMMARY"
           fi
+      - name: Screen diagnostics
+        id: screen
+        if: always()
+        run: python3 qa/artifacts.py report
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        if: always() && (failure() || steps.plan.outputs.run == 'yes')
+        if: always() && steps.screen.outcome == 'success' && (failure() || steps.plan.outputs.run == 'yes')
         with:
           name: compatibility-${{ matrix.channel }}-${{ github.run_attempt }}
           path: report/

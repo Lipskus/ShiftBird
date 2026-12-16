@@ -29,6 +29,8 @@
    assert(el("reviewFirst").checked&&!el("quotes").checked&&el("mask").checked,"privacy");
    assert(el("text").value.includes("próbny 🔒")&&el("text").value.includes("{{message}}")&&el("scope").value==="read","prompts");
    assert((await safeLocal.get(null))["note:"+marker]===marker,"note reload");
+   const stored=await safeLocal.get(null);
+   assert(stored.saved[0].title===marker&&stored.library.categories[0]===marker&&stored.importUndo.entries[0]===marker,"profile records");
   }
   assert((await safeLocal.get("note:legacy-test"))["note:legacy-test"]==="legacy-value","legacy note");
   assert(await api.runtime.sendMessage({type:"ai-key-status",url}),"credential unavailable");
