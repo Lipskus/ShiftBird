@@ -1,5 +1,13 @@
 # ShiftBird 1.4 architecture progress
 
+## 2026-12-17 · Store eligibility blocker (supersedes the observation gate above)
+
+The maintainer reports that ATN rejected 1.3.1 because the custom `classicBird` Experiment is not an eligible published API draft and disabled the submitted version. The review was incomplete. The earlier public listing and downloaded XPI remain evidence of package availability at intake, but do not establish an approved, continuously available baseline. Retain the package hashes, test results and screenshots. Do not advance to the migration audit solely because four calendar weeks have elapsed from the listing date.
+
+The current [upstream Experiments repository](https://github.com/thunderbird/webext-experiments) lists calendar and NotificationBox drafts. Neither is a general replacement for ShiftBird's native UI integration. The [Thunderbird linter](https://github.com/thunderbird/webext-linter) identifies unsupported Experiments as a review blocker. Removing individual API calls while retaining a custom Experiment does not resolve that acceptance criterion. Passing local tests also does not establish ATN approval.
+
+Continue safe stabilization and preserve the existing functionality. A change to the roadmap's observation gate or a decision to prioritize store compatibility over current feature parity requires the maintainer's direction. The proposed next decision is whether to start the API feasibility audit early, pursue upstream API support, or retain full functionality through a separate distribution channel. No production code, add-on identity, manifest permissions, or compatibility changes are made by this record. No resubmission or external communication.
+
 ## 2026-12-17 · Week 1 of 4 · Stabilization in progress
 
 The [public version history](https://addons.thunderbird.net/en-US/thunderbird/addon/shiftbird/versions/) dates 1.3.1 to **2026-12-16**. Observation runs through 2027-01-12 inclusive. The first possible audit date is **2027-01-13**, subject to evidence review. No audit, migration or release decision yet. The [listing](https://addons.thunderbird.net/en-US/thunderbird/addon/shiftbird/) showed two users and [zero reviews](https://addons.thunderbird.net/en-US/thunderbird/addon/shiftbird/reviews/) at intake. This is too little feedback to establish stability.
