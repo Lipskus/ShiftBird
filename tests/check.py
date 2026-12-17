@@ -34,7 +34,11 @@ with sync_playwright() as pw:
  click('flagged');click('attachment');click('unread');click('go')
  assert page.evaluate('calls.at(-1).flagged && calls.at(-1).unread && calls.at(-1).attachment')
  click('save');page.fill('#title','Test');click('store');click('clear');page.select_option('#saved','0')
- assert page.locator('.rule').count()==2
+ assert page.locator('.rule').count()==2 and page.locator('#or').is_checked()
+ click('and');page.wait_for_function('data.lastSearchJoin===true')
+ assert page.evaluate('data.saved[0].q.and===false') and page.is_visible('#dirty')
+ click('restore');page.wait_for_function('data.lastSearchJoin===false')
+ assert page.locator('#or').is_checked() and not page.is_visible('#dirty')
  click('none');click('go');assert 'Wybierz' in page.inner_text('#status')
  page.evaluate("""() => {
    const api=browser.messages;

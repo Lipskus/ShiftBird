@@ -19,6 +19,73 @@
   function addressText(v){
    return v.name&&v.name!==v.email?v.name+" <"+v.email+">":v.email||v.name;
   }
+  // Native Thunderbird address widgets retain their own context menu. Only
+  // ShiftBird-rendered address text needs a local copy menu.
+  const addressMenus=new WeakMap();
+  function bindAddressMenu(target,address,trigger=target,openOnClick=false){
+   if(!address?.email)return target;
+   const d=target.ownerDocument,w=d.defaultView;
+   const email=address.email,full=addressText(address);
+   target.classList.add("cbMailAddress");
+   if(trigger===target)target.tabIndex=0;
+   trigger.setAttribute("aria-haspopup","menu");
+   const open=e=>{
+    const keydown=e.type==="keydown",keyboard=keydown||(e.type==="click"&&e.detail===0);
+    if(keydown&&!(e.key==="ContextMenu"||(e.shiftKey&&e.key==="F10")))return;
+    if(!openOnClick&&!keyboard&&trigger!==target&&!target.contains(e.target)&&e.target!==trigger)return;
+    e.preventDefault();e.stopPropagation();
+    addressMenus.get(d)?.();
+    const menu=make(d,"div","cbAddressMenu");
+    menu.setAttribute("popover","auto");menu.setAttribute("role","menu");
+    menu.setAttribute("aria-label",email);
+    const caption=make(d,"span","cbAddressMenuLabel",email);
+    menu.append(caption);
+    const cleanup=()=>{
+     observer.disconnect();
+     if(menu.matches(":popover-open"))menu.hidePopover();
+     menu.remove();
+     if(addressMenus.get(d)===cleanup)addressMenus.delete(d);
+    };
+    const close=()=>{cleanup();if(trigger.isConnected)trigger.focus({preventScroll:true});};
+    for(const [label,value] of [
+     [tr("Kopiuj adres e-mail","Copy email address"),email],
+     [tr("Kopiuj nazwę i adres e-mail","Copy name and email address"),full]
+    ]){
+     const action=button(d,"copyAddress",label,()=>{
+      try{Cc["@mozilla.org/widget/clipboardhelper;1"].getService(Ci.nsIClipboardHelper).copyString(value);close();}
+      catch{warn(w.browsingContext?.topChromeWindow,tr("Nie udało się skopiować adresu.","Could not copy the address."));close();}
+     });
+     action.setAttribute("role","menuitem");
+     menu.append(action);
+    }
+    const observer=new w.MutationObserver(()=>{if(!target.isConnected||!target.getClientRects().length)cleanup();});
+    addressMenus.set(d,cleanup);
+    // Keep the temporary menu outside any recipient-group button.
+    d.body.append(menu);
+    menu.addEventListener("toggle",()=>{if(!menu.matches(":popover-open"))cleanup();});
+    menu.addEventListener("keydown",ev=>{
+     if(ev.key==="Escape"){ev.preventDefault();ev.stopPropagation();close();}
+     else if(["ArrowDown","ArrowUp","Home","End"].includes(ev.key)){
+      ev.preventDefault();ev.stopPropagation();
+      const items=Array.from(menu.querySelectorAll("button")),i=items.indexOf(d.activeElement);
+      items[ev.key==="Home"?0:ev.key==="End"?items.length-1:(i+(ev.key==="ArrowDown"?1:-1)+items.length)%items.length].focus();
+     }
+    });
+    try{
+     menu.showPopover();
+     const rect=target.getBoundingClientRect();
+     const x=keyboard?rect.left:e.clientX,y=keyboard?rect.bottom:e.clientY;
+     menu.style.left=Math.max(4,Math.min(w.innerWidth-menu.offsetWidth-4,x))+"px";
+     menu.style.top=Math.max(4,Math.min(w.innerHeight-menu.offsetHeight-4,y))+"px";
+     menu.querySelector("button").focus({preventScroll:true});
+     observer.observe(d.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:["hidden","class","aria-expanded"]});
+    }catch{cleanup();}
+   };
+   trigger.addEventListener("contextmenu",open);
+   trigger.addEventListener("keydown",open);
+   if(openOnClick)trigger.addEventListener("click",open);
+   return target;
+  }
   function showReplyAddress(h,groups,opened){
    const reply=groups.find(g=>g.key==="reply-to");
    if(!reply||!opened.has(groups.find(g=>g.key!=="reply-to")?.key))return false;
@@ -36,8 +103,12 @@
     if(key==="reply-to")continue;
     const first=addresses[0],n=addresses.length,to=key==="to";
     if(to&&n===1&&!showReplyAddress(hdr,groups,new Set(["to"]))){
-     const plain=make(d,"span","cbAddressFold cbSingle");
-     plain.append(make(d,"span","cbTo",label),make(d,"span","cbFirst",addressText(first)));
+     // A single visible recipient is an actionable address, not inert text.
+     // Both the label and address open its menu without expanding an empty group.
+     const plain=make(d,"button","cbAddressFold cbSingle");
+     plain.type="button";plain.title=addressText(first);
+     plain.setAttribute("aria-label",label+" · "+addressText(first));
+     plain.append(make(d,"span","cbTo",label),bindAddressMenu(make(d,"span","cbFirst",addressText(first)),first,plain,true));
      holder.append(plain);continue;
     }
     const caption=label+" · "+(to?addressText(first)+(n>1?" +"+(n-1):""):n);
@@ -52,6 +123,7 @@
     if(to){
      const name=make(d,"span","cbFirst",first.name||first.email);
      name.title=addressText(first);
+     bindAddressMenu(name,first,btn);
      btn.append(make(d,"span","cbTo",label),name);
     }
     const token=make(d,"span","cbAddressCount",to?(n>1?"+"+(n-1):""):label+" "+n);
@@ -207,7 +279,7 @@
      groups=o.recipients?recipientGroups(m,w.currentHeaderData):[];
      for(const k of opened)if(!groups.some(g=>g.key===k))opened.delete(k);
      recipientButtons(fold,groups,opened,sync,m);
-     for(const btn of fold.querySelectorAll("button"))btn.setAttribute("aria-controls","expanded"+btn.dataset.group+"Row");
+     for(const btn of fold.querySelectorAll("button[data-group]"))btn.setAttribute("aria-controls","expanded"+btn.dataset.group+"Row");
      if(fold.firstChild?.dataset.group&&groups.some(g=>g.key==="reply-to"))fold.firstChild.setAttribute("aria-controls",fold.firstChild.getAttribute("aria-controls")+" expandedreply-toRow");
      addressKey=key;
     }
