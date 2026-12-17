@@ -43,6 +43,11 @@
     details.hidden=true;
     const recipients=box("cbThreadRecipients");
 
+    try{
+     const {MailServices}=ChromeUtils.importESModule("resource:///modules/MailServices.sys.mjs");
+     const authors=Array.from(MailServices.headerParser.parseEncodedHeader(h.author,null));
+     if(authors.length===1){bindAddressMenu(title,authors[0]);bindAddressMenu(address,authors[0]);}
+    }catch{}
     identity.append(title,address,summary,recipients);
     const groups=recipientGroups(h,null);
     const opened=new Set();
@@ -58,7 +63,12 @@
         addresses=addresses.slice(1);
        }
        if((g.key==="reply-to"?showReplyAddress(h,groups,opened):opened.has(g.key))&&addresses.length){
-        details.append(box("cbTo",g.key==="to"?"":g.label),box("",addresses.map(addressText).join(", ")));
+        const list=box("");
+        addresses.forEach((value,i)=>{
+         if(i)list.append(d.createTextNode(", "));
+         list.append(bindAddressMenu(make(d,"span","",addressText(value)),value));
+        });
+        details.append(box("cbTo",g.key==="to"?"":g.label),list);
        }
       }
       details.hidden=!details.childElementCount;

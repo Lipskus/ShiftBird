@@ -127,6 +127,13 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
   assert m('return q(".cbTimeline").scrollWidth<=q(".cbTimeline").clientWidth+1&&q(".cbSent")&&!q(".cbSent").clientWidth&&!!q(".cbDay").clientWidth&&q(".cbReceived strong").textContent==="—"')
   js('a.paneLayout.messagePaneSplitter.width=780');time.sleep(.45)
   checkdate(True);shot('rone');assert m('return !!q(".cbSingle")&&!q("[data-group=to]")')
+  # Custom single-recipient labels must offer the same copy choices without
+  # opening a group or the original reader.
+  assert m('''const target=q(".cbSingle .cbFirst");target.dispatchEvent(new b.MouseEvent("contextmenu",{bubbles:true,cancelable:true,button:2,clientX:20,clientY:20}));
+   const menu=q(".cbAddressMenu:popover-open");return menu?.querySelectorAll('[role="menuitem"]').length===2&&menu.textContent.includes("biuro@example.test")''')
+  m('q(".cbAddressMenu button").dispatchEvent(new b.KeyboardEvent("keydown",{key:"Escape",bubbles:true,cancelable:true}))')
+  assert m('return !q(".cbAddressMenu")')
+
   js('a.threadTree.selectedIndex=5');time.sleep(.6)
   assert m('return !!q(".cbSingle")')
   m('q(".cbViewWrap>.cbBtn").click();q("[data-action=messageInfo]").click()')
@@ -152,6 +159,12 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
   js('a.paneLayout.messagePaneSplitter.height=610;a.threadTree.selectedIndex=-1;if(a.gDBView.isContainerOpen(0))a.gDBView.toggleOpenState(0);a.threadTree.selectedIndex=0');time.sleep(1);shot('closedrthread')
   print(js('const z=a.multiMessageBrowser.contentDocument;return [z.documentElement.getAttribute("cb-thread"),z.querySelectorAll(".cbLetter").length,z.querySelector(".cbOpen .cbLetterText")?.textContent.slice(0,60)]'))
   js('a.multiMessageBrowser.contentDocument.querySelector(".cbOpen .cbAddressFold").click()');shot('rthread')
+  assert js('''const md=a.multiMessageBrowser.contentDocument,mw=md.defaultView,addr=md.querySelector(".cbOpen .cbAddress");
+   addr.dispatchEvent(new mw.MouseEvent("contextmenu",{bubbles:true,cancelable:true,button:2,clientX:20,clientY:20}));
+   const menu=md.querySelector(".cbAddressMenu:popover-open");return menu?.querySelectorAll('[role="menuitem"]').length===2&&menu.textContent.includes("@example.test")''')
+  js('const md=a.multiMessageBrowser.contentDocument;md.querySelector(".cbAddressMenu button").click()')
+  assert js('return !a.multiMessageBrowser.contentDocument.querySelector(".cbAddressMenu")')
+
   assert js('const root=a.multiMessageBrowser.contentDocument.querySelector(".cbOpen");return root.querySelector(".cbFirst").textContent.includes("biuro@example.test")&&!root.querySelector(".cbAddressList").textContent.includes("biuro@example.test")')
   js('const z=a.multiMessageBrowser.contentDocument.querySelector(".cbOpen");z.querySelector("[data-group=cc]").click();z.querySelector(".cbViewWrap>.cbBtn").click();z.querySelector("[data-action=messageInfo]").click()');shot('rthreadinfo')
 

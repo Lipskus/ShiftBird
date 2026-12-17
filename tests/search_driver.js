@@ -19,7 +19,8 @@ const results={};
 try{
  await wait(()=>!!el("saved").onchange);
  await new Promise(r=>setTimeout(r,400));
- if(!(await get()).length){
+ const fresh=!(await get()).length;
+ if(fresh){
   async function check(rules,count,or=false){
    setRules(rules);
    rules.forEach(([,v,op],i)=>{
@@ -49,14 +50,17 @@ try{
   if(rows.length!==1)throw Error("Expected one result");
   choose(1);
   if(rows.length||el("subject").textContent)throw Error("Stale results");
+  el("go").click();await wait(()=>!el("go").disabled);
+  if(rows.length!==2)throw Error("Expected two AND results");
+  el("or").click();await remembering;
  }
  const show=async()=>{
   const data=await get();
-  const ok=el("saved").value==="1"&&JSON.stringify(read().conditions)===JSON.stringify(A)&&JSON.stringify(data[1].q.conditions)===JSON.stringify(A);
+  const ok=el("saved").value==="1"&&JSON.stringify(read().conditions)===JSON.stringify(A)&&JSON.stringify(data[1].q.conditions)===JSON.stringify(A)&&data[1].q.and===true&&read().and===false&&(await safeLocal.get("lastSearchJoin")).lastSearchJoin===false;
   document.title=ok?"QA!PASS":"QA!FAIL "+JSON.stringify(read());
  };
  el("go").click();await wait(()=>!el("go").disabled);
- if(rows.length!==2)throw Error("Expected two results, got "+rows.length);
+ if(rows.length!==8)throw Error("Expected eight OR results, got "+rows.length);
  await show();
  api.runtime.onMessage.addListener(m=>{if(m.type==="focusSearch")setTimeout(show,200)});
 }catch(e){document.title="ERR "+String(e)}

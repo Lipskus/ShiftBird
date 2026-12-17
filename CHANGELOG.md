@@ -1,5 +1,10 @@
 # Changes
 
+## Unreleased
+
+- Remember the AND/OR choice when reopening the advanced finder, without silently overwriting a saved profile.
+- Offer copy email and copy name and email commands on custom message and conversation address labels. Keep native Thunderbird address menus unchanged.
+
 ## 1.3.1
 
 - Evaluate advanced search conditions together in the local folder database and return matching rows in batches. Use Thunderbird search for unavailable bodies and attachment filters.
