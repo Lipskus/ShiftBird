@@ -1,0 +1,59 @@
+name: Store 1.3.1 baseline evidence
+on:
+  push:
+    branches: [roadmap/shiftbird-1.4]
+    paths: ['.github/workflows/store-baseline.yml', 'qa/observe-131.js']
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        channel: [stable, esr]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Verify the original store download
+        run: |
+          mkdir -p dist
+          curl -fsSL --proto '=https' --retry 2 -o dist/ShiftBird-1.3.1.xpi https://addons.thunderbird.net/thunderbird/downloads/file/1057426/shiftbird-1.3.1-tb.xpi
+          echo '1b27e60b8df7b5ecacbbe31be7bcbb65ea4e53255c4d748e310c37621ef60c3d  dist/ShiftBird-1.3.1.xpi' | sha256sum -c -
+          python3 tests/policy.py
+          python3 ci/thunderbird.py resolve "${{ matrix.channel }}"
+          python3 ci/thunderbird.py install
+      - name: Record actual store behavior on disposable profiles
+        run: |
+          v=$(jq -r .version report/build.json)
+          bash ci/offline.sh python3 -u tests/recipients.py "$v" --observe-131
+          cp qa/observe-131.js tests/search_driver.js
+          bash ci/offline.sh python3 -u tests/search_profiles.py "$v" | tee report/finder.log
+          grep -F 'reproduced lost OR on reopen' report/finder.log
+          mv "$v"{cards,table,recipient}.png report/
+          sha256sum dist/*.xpi report/*.png > report/digests.txt
+          python3 qa/artifacts.py report
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: baseline-131-${{ matrix.channel }}-${{ github.run_attempt }}
+          path: report/
+          retention-days: 90
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: 0222a99e4d7abed339e24b1dd93f51f7238a732d
+          persist-credentials: false
+      - name: Check desktop harness on a separate macOS runner
+        env:
+          SB_RUNNER_TYPE: ${{ runner.environment }}
+        run: |
+          uname -m
+          python3 build.py
+          python3 tests/policy.py
+          python3 qa/desktop.py
+          cat report/build.json
