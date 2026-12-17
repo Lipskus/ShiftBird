@@ -1,5 +1,9 @@
 # ShiftBird 1.4 architecture progress
 
+## 2026-12-17 · Recovery planning (no new engineering acceptance)
+
+Adam requested an action plan following the rejection. A [recovery and distribution-readiness plan](architecture-recovery-plan.md) has been added and linked from the roadmap. It proposes a single independently distributed XPI (pending normal-installation proof and separate release approval), and local upstream API proposals for eventual store eligibility. The official Thunderbird installation instructions document installation from file; actual unmodified ShiftBird installation after the rejection still needs testing. Retain all previously agreed functionality, identity, security, preferences, manifest and compatibility limits. Stage 5 remains complete; stage 6 is next, alongside unfinished stabilization. Targets are conditional on preceding evidence. No new runtime or test changes, no CI success claimed for this documentation change, no publication, merge, or external contact. Existing weekly schedule is unchanged.
+
 ## 2026-12-17 · Stage 5 audit completed early
 
 Adam authorized the immediate audit after the ATN rejection. The [complete audit](architecture-audit.md) covers 11 methods, one event (11 action kinds) and 14 layout modes, including the bundled native source fragments, 13 unique internal imports, seven XPCOM contracts, preference writes, event hooks and DOM/CSS integration. Both the store-equivalent 6ebd5c6 and the audited 0222a99 source were inventoried. The lexical inventory includes indirect/declaration limitations explained in the audit. No migration or source package change.
