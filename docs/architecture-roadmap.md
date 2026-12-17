@@ -10,6 +10,8 @@ Weeks originally started at confirmed store availability of the baseline release
 
 **2026-12-17 maintainer decision:** following the ATN rejection and disabling of 1.3.1, Adam authorized the stage-5 API audit immediately. The public observation gate is waived for this audit. Preserve the week 1 stabilization evidence and continue outstanding compatibility/QA work. The listing date alone does not establish an accepted store baseline. [Completed audit and capability results](architecture-audit.md) document the current blockers. Next work is stage 6 (legacy-only adapter boundaries and tests), with all later behavior and release gates preserved. A custom Experiment remains a store eligibility blocker under the current policy; a passing candidate assessment must also address that policy.
 
+**Recovery and distribution readiness:** See the [2026-12-17 recovery plan](architecture-recovery-plan.md) for the proposed six-week, gate-driven sequence following ATN rejection. It adds preparation for an independent single-XPI distribution route and upstream API proposals, while retaining every engineering and QA gate below. Neither publication nor external communication is authorized by this plan.
+
 | Weeks | Work | Condition for advancing |
 |---|---|---|
 | 1–4 | Stabilize 1.3.x. Collect voluntary reports, reproduce defects on synthetic mail, fix critical bugs and keep compatibility checks running. Freeze new features. | Record the actual store package hash separately from the development build. Save baseline screenshots, supported versions, performance results and known failures. If feedback is sparse, record the gap. |
