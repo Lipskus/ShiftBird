@@ -1,5 +1,15 @@
 # ShiftBird 1.4 architecture progress
 
+## 2026-12-17 · Stage 5 audit completed early
+
+Adam authorized the immediate audit after the ATN rejection. The [complete audit](architecture-audit.md) covers 11 methods, one event (11 action kinds) and 14 layout modes, including the bundled native source fragments, 13 unique internal imports, seven XPCOM contracts, preference writes, event hooks and DOM/CSS integration. Both the store-equivalent 6ebd5c6 and the audited 0222a99 source were inventoried. The lexical inventory includes indirect/declaration limitations explained in the audit. No migration or source package change.
+
+[Capability checks](https://github.com/Lipskus/ShiftBird/actions/runs/50063947096) passed 2/2 on isolated Linux ESR 153.9.0esr and stable 162.0 with the exact development package before test driver injection; same manifest and no version ceiling override. Actual read behavior verified for public folder identity, eight unique messages, one synthetic attachment's exact bytes, inline body text, and address-book listing. The legacy folder URI differs from the public folder ID on both channels. The API methods for selection/display, layout/grouping, compose and address-book UI were exposed but not invoked in this read-only comparison. No profile SDR replacement, arbitrary native chrome, list-column or density API was established. There is no parity or store approval from this run.
+
+Reproducible development hash and policy pass unchanged. 110 QA Node tests, 4 artifact guards and 5 readiness tests passed on audited source. Previously queued [macOS arm64 job](https://github.com/Lipskus/ShiftBird/actions/runs/50012329906/job/154164796986) now passed stable 162.0 search_profiles, drag and ai_restart on the same development XPI, no compatibility override. Intel runner and physical desktop checks remain pending.
+
+**Next:** stage 6 adapters and boundary validation with the legacy path exclusively. Prioritize mail folder identity, exact message reveal, native contacts, then layout/search comparisons. Keep native chrome and protected storage and preserve all current permissions, ID, version, and supported builds. The store remains blocked while unsupported custom Experiment remains present; do not resubmit. Existing scheduled roadmap should follow this updated decision and verified stage, continuing unfinished stabilization in parallel. No external messages, publication or merge.
+
 ## 2026-12-17 · Store eligibility blocker (supersedes the observation gate above)
 
 The maintainer reports that ATN rejected 1.3.1 because the custom `classicBird` Experiment is not an eligible published API draft and disabled the submitted version. The review was incomplete. The earlier public listing and downloaded XPI remain evidence of package availability at intake, but do not establish an approved, continuously available baseline. Retain the package hashes, test results and screenshots. Do not advance to the migration audit solely because four calendar weeks have elapsed from the listing date.
