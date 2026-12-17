@@ -6,7 +6,9 @@ Keep one add-on and preserve the existing user experience. Use built-in Thunderb
 
 ## Delivery sequence
 
-Weeks start at confirmed store availability of the baseline release. They are planning targets. Each phase depends on evidence from the previous one.
+Weeks originally started at confirmed store availability of the baseline release. These remain planning targets. Each phase depends on evidence from the previous one.
+
+**2026-12-17 maintainer decision:** following the ATN rejection and disabling of 1.3.1, Adam authorized the stage-5 API audit immediately. The public observation gate is waived for this audit. Preserve the week 1 stabilization evidence and continue outstanding compatibility/QA work. The listing date alone does not establish an accepted store baseline. [Completed audit and capability results](architecture-audit.md) document the current blockers. Next work is stage 6 (legacy-only adapter boundaries and tests), with all later behavior and release gates preserved. A custom Experiment remains a store eligibility blocker under the current policy; a passing candidate assessment must also address that policy.
 
 | Weeks | Work | Condition for advancing |
 |---|---|---|
