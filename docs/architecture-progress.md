@@ -1,0 +1,44 @@
+# ShiftBird 1.4 architecture progress
+
+## 2026-12-17 · Week 1 of 4 · Stabilization in progress
+
+The [public version history](https://addons.thunderbird.net/en-US/thunderbird/addon/shiftbird/versions/) dates 1.3.1 to **2026-12-16**. Observation runs through 2027-01-12 inclusive. The first possible audit date is **2027-01-13**, subject to evidence review. No audit, migration or release decision yet. The [listing](https://addons.thunderbird.net/en-US/thunderbird/addon/shiftbird/) showed two users and [zero reviews](https://addons.thunderbird.net/en-US/thunderbird/addon/shiftbird/reviews/) at intake. This is too little feedback to establish stability.
+
+### Package identity
+
+| Package | SHA-256 |
+| --- | --- |
+| [ATN file 1057426](https://addons.thunderbird.net/thunderbird/downloads/file/1057426/shiftbird-1.3.1-tb.xpi), 276.2 KiB, Thunderbird 153.0–162.* | `1b27e60b8df7b5ecacbbe31be7bcbb65ea4e53255c4d748e310c37621ef60c3d` |
+| [Development 0222a99](https://github.com/Lipskus/ShiftBird/commit/0222a99e4d7abed339e24b1dd93f51f7238a732d), 1.3.1, 153.0–162.* | `005fde55185d28a6caee35c42797cae451521dd7392b615df3baa4aa12b40a6c` |
+| [Open PR #2](https://github.com/Lipskus/ShiftBird/pull/2), b748b8a, test only | `b21feb173c165093b0ea30cf6a68cad0f019ffbb91e171e6a55e1d0693179d0d` |
+
+Both Linux jobs verified the download against the store link digest. The store and development manifests match, including ID `{565b5f33-1ed0-4c2e-95d2-6235940dd277}`. Only bundled `native.js` differed among archive members. An independent offline build of [6ebd5c6](https://github.com/Lipskus/ShiftBird/commit/6ebd5c6b232c0128801d40d31eb6c43c52c8a5f0) matched the store SHA-256. Use that control for historical performance. The source date does not determine the observation window.
+
+### Two reported regressions
+
+[Baseline evidence](https://github.com/Lipskus/ShiftBird/actions/runs/50012329906) reproduced both on Polish Linux x86-64 ESR 153.9.0esr (20261207181813) and stable 162.0 (20261203224436). Disposable profiles, synthetic local mail, loopback only, no ceiling overrides. Screened PNGs of cards, table and recipient, build metadata and checksums are in the [ESR](https://github.com/Lipskus/ShiftBird/actions/runs/50012329906/artifacts/17096213269) and [stable](https://github.com/Lipskus/ShiftBird/actions/runs/50012329906/artifacts/17096885577) artifacts through 2027-03-17. Headless screen 1920×1080, requested window 1780×960. These are capture records, pending visual sign-off.
+
+- Save an AND profile, select OR without updating the saved profile, close and reopen via F7. The store driver copy returned to AND. The saved AND remained intact. The observation test explicitly expects this defect.
+- Dispatch a context menu event on the visible custom single recipient in the unchanged store XPI. The event was unhandled and no ShiftBird menu appeared. [Earlier diagnostic](https://github.com/Lipskus/ShiftBird/actions/runs/50004449486) recorded native sender popups on a separate branch.
+- [Five targeted jobs passed](https://github.com/Lipskus/ShiftBird/actions/runs/50011915642). Both original store reader suites passed their existing checks. On both clients the pinned PR passed reader and conversation menu assertions and finder reopen tests (two AND results, eight OR results, saved AND preserved). Chromium checks passed with simulated APIs. Search uses instrumented copies. Physical mouse and OS clipboard behavior remain unverified. Keep the existing PR separate. No runtime change on this branch.
+
+### Other checks and open risks
+
+- Local Linux, Python 3.12.16 and Node 24.24.0, development source 0222a99. Two identical builds and package policy passed, 110 Node QA tests passed with no skips, 4 artifact guard and 5 readiness tests passed, 18 MIME specimens generated and parsed. Local Chromium was missing, so the PR browser result above comes from CI.
+- No full suite at 0222a99. On 9e8bce6 the [four channels](https://github.com/Lipskus/ShiftBird/actions/runs/49864466882), [extended regression](https://github.com/Lipskus/ShiftBird/actions/runs/49864466858), [data](https://github.com/Lipskus/ShiftBird/actions/runs/49864466932), [visual](https://github.com/Lipskus/ShiftBird/actions/runs/49864466916) and [benchmark](https://github.com/Lipskus/ShiftBird/actions/runs/49864466886) workflows succeeded. Pre-release probes do not extend support.
+- [Issue #1](https://github.com/Lipskus/ShiftBird/issues/1) remains open. [Desktop clients](https://github.com/Lipskus/ShiftBird/actions/runs/49864466909) passed Windows, macos-15-intel was cancelled with no runner or steps recorded. No product failure established. The [independent macos-15 job](https://github.com/Lipskus/ShiftBird/actions/runs/50012329906/job/154164796986) was queued at the evidence cutoff. Check its result next time. It cannot certify the Intel job.
+- Physical OS-01 through OS-07, real distribution upgrades and recovery, long soak and same-revision candidate checks remain pending.
+
+### Historical paired baseline · stable 162.0
+
+From the [2026-12-16 run](https://github.com/Lipskus/ShiftBird/actions/runs/49864466886). Each size used a different runner. Values in ms, original = rebuilt 6ebd5c6, development = 9e8bce6. Interaction includes automation. Search is reported per profile.
+
+| Messages | Original cards median / p95 | Original table median / p95 | Original search median | Development search median |
+| ---: | ---: | ---: | ---: | ---: |
+| 1000 | 53.14 / 71.52 | 79.28 / 110.53 | 37.50 | 30.00 |
+| 10000 | 37.91 / 48.09 | 56.49 / 76.70 | 48.50 | 59.50 |
+| 50000 | 62.55 / 92.26 | 82.99 / 111.95 | 365.00 | 359.50 |
+| 100000 | 48.15 / 61.89 | 67.06 / 88.44 | 415.00 | 402.50 |
+| 250000 | 65.38 / 95.16 | 87.65 / 125.54 | 1104.00 | 933.50 |
+
+At 10k the development search median was slower in both orders (+25.5%, +20.0%). Clean-client interaction and selection warnings also remain at smaller sizes. An [earlier run](https://github.com/Lipskus/ShiftBird/actions/runs/49863927313/job/153655869306) measured 87.50 ms for the original and 61.00 ms for 6fbbd98, with different code and workload. Recheck the 10k case with one fixed harness before attributing a regression. Continue feedback collection and desktop follow-up during weeks 2–4. Preserve critical-fix-only scope.
