@@ -38,7 +38,7 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
   sys.path.insert(0,"qa")
   import corpus
   corpus.seed(box)
- p=subprocess.Popen([v+'/thunderbird/thunderbird','-headless','-no-remote','-profile',str(root),'--marionette','--remote-allow-system-access'],env=dict(os.environ,MOZ_REMOTE_ALLOW_SYSTEM_ACCESS='1',MOZ_HEADLESS_WIDTH='1920',MOZ_HEADLESS_HEIGHT='1080'),stdout=open(v+'.log','w'),stderr=subprocess.STDOUT)
+ p=subprocess.Popen([v+'/thunderbird/thunderbird',*([] if os.getenv('SB_DESKTOP_UI')=='1' else ['-headless']),'-no-remote','-profile',str(root),'--marionette','--remote-allow-system-access'],env=dict(os.environ,MOZ_REMOTE_ALLOW_SYSTEM_ACCESS='1',MOZ_HEADLESS_WIDTH='1920',MOZ_HEADLESS_HEIGHT='1080'),stdout=open(v+'.log','w'),stderr=subprocess.STDOUT)
  try:
   for _ in range(80):
    try:s=socket.create_connection(('127.0.0.1',2851),timeout=15);break
@@ -65,9 +65,9 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
   def m(code):return js('const b=a.messageBrowser.contentWindow,m=b.document,h=m.querySelector("#messageHeader"),q=k=>m.querySelector(k);'+code)
   def clipboard():
    return js("""const tr=Cc["@mozilla.org/widget/transferable;1"].createInstance(Ci.nsITransferable);
-    tr.init(null);tr.addDataFlavor("text/unicode");
+    tr.init(null);tr.addDataFlavor("text/plain");
     Services.clipboard.getData(tr,Services.clipboard.kGlobalClipboard);
-    const value={};tr.getTransferData("text/unicode",value);
+    const value={};tr.getTransferData("text/plain",value);
     return value.value.QueryInterface(Ci.nsISupportsString).data;""")
   def copy_menu(evaluate,selector,email,full,keyboard=False,match=None,left=False):
    # Always poison the clipboard first: a no-op cannot pass using stale content.

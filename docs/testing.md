@@ -12,12 +12,12 @@ Run `node --test qa/search-join.cjs qa/address-menu.cjs` and `node tests/search-
 
 ```sh
 python tests/search_profiles.py 162.0 --restart
-python tests/recipients.py 162.0
+xvfb-run -a -s "-screen 0 1920x1080x24" env SB_DESKTOP_UI=1 python tests/recipients.py 162.0
 ```
 
 The restart check launches the same physical profile twice, requires the existing saved profiles on the second launch, and checks both real AND/OR result counts. It verifies explicit saves, restoring a draft, rapid toggles and the last join choice after reopening the finder and Thunderbird.
 
-The recipient check writes a synthetic sentinel before every clipboard operation, then verifies exact email/name+email, positioning, left-clicking single To with or without Bcc expanded, keyboard opening, Escape and separate consecutive addresses. It exercises bottom, side, standalone and conversation layouts. Never run these clipboard tests against a personal profile or desktop clipboard session. The Extended regression workflow runs the focused `reported` suite for pull requests on both stable and ESR, while normal push/schedule checks remain unchanged; the compatibility core also runs the restart scenario.
+The recipient check uses an isolated X11 session (Xvfb in CI) and writes a synthetic sentinel before every clipboard operation, then verifies exact email/name+email, positioning, left-clicking single To with or without Bcc expanded, keyboard opening, Escape and separate consecutive addresses. It exercises bottom, side, standalone and conversation layouts. Never run these clipboard tests against a personal profile or desktop clipboard session. The Extended regression workflow runs the focused `reported` suite for pull requests on both stable and ESR, while normal push/schedule checks remain unchanged; the compatibility core also runs the restart scenario.
 
 ## Toolbar integration
 
