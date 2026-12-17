@@ -17,9 +17,9 @@ const B=[["subject","Regaty"]];
 const get=async()=>(await safeLocal.get("saved")).saved||[];
 const results={};
 try{
- await wait(()=>!!el("saved").onchange);
- await new Promise(r=>setTimeout(r,400));
+ await wait(()=>!!el("saved").onchange&&!el("go").disabled);
  const fresh=!(await get()).length;
+ if(globalThis.__sbExpectExisting&&fresh)throw Error("Saved search profiles lost on client restart");
  if(fresh){
   async function check(rules,count,or=false){
    setRules(rules);
@@ -52,11 +52,24 @@ try{
   if(rows.length||el("subject").textContent)throw Error("Stale results");
   el("go").click();await wait(()=>!el("go").disabled);
   if(rows.length!==2)throw Error("Expected two AND results");
-  el("or").click();await remembering;
+  // Save OR explicitly, switch profiles, and restore an edit without saving.
+  const assertJoin=(expected,dirty)=>{if(read().and!==expected||el("dirty").hidden===dirty)throw Error("Join/dirty state incorrect");};
+  el("or").click();await remembering;assertJoin(false,true);
+  el("update").click();await wait(()=>!writing);
+  if((await get())[1].q.and!==false)throw Error("Explicit OR save failed");
+  choose(2);assertJoin(true,false);
+  choose(1);assertJoin(false,false);
+  el("and").click();await remembering;assertJoin(true,true);
+  el("restore").click();assertJoin(false,false);
+  el("and").click();el("update").click();await wait(()=>!writing);
+  if((await get())[1].q.and!==true)throw Error("Explicit AND save failed");
+  // Exercise last-change-wins with the queued storage writes.
+  el("or").click();el("and").click();el("or").click();await remembering;
+  assertJoin(false,true);
  }
  const show=async()=>{
   const data=await get();
-  const ok=el("saved").value==="1"&&JSON.stringify(read().conditions)===JSON.stringify(A)&&JSON.stringify(data[1].q.conditions)===JSON.stringify(A)&&data[1].q.and===true&&read().and===false&&(await safeLocal.get("lastSearchJoin")).lastSearchJoin===false;
+  const ok=el("saved").value==="1"&&JSON.stringify(read().conditions)===JSON.stringify(A)&&JSON.stringify(data[1].q.conditions)===JSON.stringify(A)&&data[1].q.and===true&&read().and===false&&!el("dirty").hidden&&(await safeLocal.get("lastSearchJoin")).lastSearchJoin===false;
   document.title=ok?"QA!PASS":"QA!FAIL "+JSON.stringify(read());
  };
  el("go").click();await wait(()=>!el("go").disabled);

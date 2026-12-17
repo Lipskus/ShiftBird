@@ -17,7 +17,9 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
  with (box/'Marina').open('wb') as f:
   for i,name in enumerate(['Alicja Borowska','Adam Nowak','Alicja Borowska','Marek Kowalski','Julia Mazur','Adam Lis','Jan Nowak','Julia Mazur'],1):
    m=EmailMessage(policy=SMTP);m['From']=name+' <'+name.split()[0].lower()+'@example.test>';m['To']='Biuro Mariny <biuro@example.test>'
-   if i==6:m["Reply-To"]="Biuro <adam@example.test>"
+   if i==6:
+    m["Reply-To"]="Biuro <adam@example.test>"
+    if not headers and "--corpus" not in sys.argv:m["Bcc"]="Anna Lis <anna@example.test>"
    if i==4:m.replace_header("From","Biuro rezerwacji i obsługi technicznej portu jachtowego <kontakt.rezerwacje.serwis.techniczny@example.test>")
    if i in (3,4):
     m.replace_header('To','Biuro Mariny <biuro@example.test>, Marek Lis <marek@example.test>')
@@ -61,6 +63,40 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
   def js(code):
    return send('WebDriver:ExecuteScript',script='const w=Services.wm.getMostRecentWindow("mail:3pane"),d=w.document,t=d.getElementById("tabmail"),a=t.currentAbout3Pane;'+code,args=[],newSandbox=True,sandbox='system')['value']
   def m(code):return js('const b=a.messageBrowser.contentWindow,m=b.document,h=m.querySelector("#messageHeader"),q=k=>m.querySelector(k);'+code)
+  def clipboard():
+   return js("""const tr=Cc["@mozilla.org/widget/transferable;1"].createInstance(Ci.nsITransferable);
+    tr.init(null);tr.addDataFlavor("text/unicode");
+    Services.clipboard.getData(tr,Services.clipboard.kGlobalClipboard);
+    const value={};tr.getTransferData("text/unicode",value);
+    return value.value.QueryInterface(Ci.nsISupportsString).data;""")
+  def copy_menu(evaluate,selector,email,full,keyboard=False,match=None,left=False):
+   # Always poison the clipboard first: a no-op cannot pass using stale content.
+   for i,expected in enumerate((email,full)):
+    js('Cc["@mozilla.org/widget/clipboardhelper;1"].getService(Ci.nsIClipboardHelper).copyString("ShiftBird QA sentinel")')
+    target='Array.from(m.querySelectorAll('+json.dumps(selector)+')).find(x=>x.textContent.trim()==='+json.dumps(match)+')' if match is not None else 'q('+json.dumps(selector)+')'
+    opened=evaluate('''const target='''+target+''';if(!target)return [];
+     target.scrollIntoView({block:"nearest"});
+     const r=target.getBoundingClientRect(),x=r.left+Math.min(r.width/2,20),y=r.top+r.height/2;
+     if(!r.width||!r.height)return [];
+     const key='''+json.dumps(keyboard)+''';
+     if(key){
+      target.closest("button")?.focus();if(!target.closest("button"))target.focus();
+      target.dispatchEvent(new b.KeyboardEvent("keydown",{key:"F10",shiftKey:true,bubbles:true,cancelable:true}));
+     }else if('''+json.dumps(left)+'''){
+      b.windowUtils.sendMouseEvent("mousedown",x,y,0,1,0);
+      b.windowUtils.sendMouseEvent("mouseup",x,y,0,1,0);
+     }else{
+      b.windowUtils.sendMouseEvent("contextmenu",x,y,2,1,0);
+     }
+     const menus=m.querySelectorAll(".cbAddressMenu:popover-open"),menu=menus[0];
+     if(menus.length!==1)return [];
+     const mr=menu.getBoundingClientRect();
+     return [menu.getAttribute("aria-label"),menu.querySelectorAll('[role="menuitem"]').length,mr.left>=0&&mr.top>=0&&mr.right<=b.innerWidth+1&&mr.bottom<=b.innerHeight+1];''')
+    assert opened==[email,2,True],(selector,opened)
+    assert clipboard()=="ShiftBird QA sentinel","Opening the menu changed the clipboard"
+    evaluate('const action=q(".cbAddressMenu:popover-open").querySelectorAll("button")['+str(i)+'];action.click()')
+    assert clipboard()==expected,(selector,expected,clipboard())
+    assert evaluate('return !q(".cbAddressMenu")')
   def shot(name):
    time.sleep(.5);Path(v+name+'.png').write_bytes(base64.b64decode(send('WebDriver:TakeScreenshot',full=False)['value']))
   print(send('Addon:Install',path=os.path.abspath(xpi),temporary=True));time.sleep(2)
@@ -127,6 +163,13 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
   assert m('return q(".cbTimeline").scrollWidth<=q(".cbTimeline").clientWidth+1&&q(".cbSent")&&!q(".cbSent").clientWidth&&!!q(".cbDay").clientWidth&&q(".cbReceived strong").textContent==="—"')
   js('a.paneLayout.messagePaneSplitter.width=780');time.sleep(.45)
   checkdate(True);shot('rone');assert m('return !!q(".cbSingle")&&!q("[data-group=to]")')
+  copy_menu(m,".cbSingle .cbFirst","biuro@example.test","Biuro Mariny <biuro@example.test>")
+  copy_menu(m,".cbSingle .cbFirst","biuro@example.test","Biuro Mariny <biuro@example.test>",keyboard=True)
+  copy_menu(m,".cbSingle .cbTo","biuro@example.test","Biuro Mariny <biuro@example.test>",left=True)
+  js('Services.prefs.setIntPref("mail.pane_config.dynamic",0)');time.sleep(.6)
+  copy_menu(m,".cbSingle .cbFirst","biuro@example.test","Biuro Mariny <biuro@example.test>")
+  js('Services.prefs.setIntPref("mail.pane_config.dynamic",2)');time.sleep(.6)
+
   # Custom single-recipient labels must offer the same copy choices without
   # opening a group or the original reader.
   assert m('''const target=q(".cbSingle .cbFirst");target.dispatchEvent(new b.MouseEvent("contextmenu",{bubbles:true,cancelable:true,button:2,clientX:20,clientY:20}));
@@ -136,6 +179,11 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
 
   js('a.threadTree.selectedIndex=5');time.sleep(.6)
   assert m('return !!q(".cbSingle")')
+  assert toggle("bcc")==["bcc"]
+  copy_menu(m,".cbSingle .cbTo","biuro@example.test","Biuro Mariny <biuro@example.test>",left=True)
+  copy_menu(m,".cbSingle .cbFirst","biuro@example.test","Biuro Mariny <biuro@example.test>")
+  assert m('return q("[data-group=bcc]").getAttribute("aria-expanded")==="true"')
+
   m('q(".cbViewWrap>.cbBtn").click();q("[data-action=messageInfo]").click()')
   for attempt in range(25):
    if m('return q(".cbInfo").textContent.includes("Odpowiedz do")'):break
@@ -159,14 +207,21 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
   js('a.paneLayout.messagePaneSplitter.height=610;a.threadTree.selectedIndex=-1;if(a.gDBView.isContainerOpen(0))a.gDBView.toggleOpenState(0);a.threadTree.selectedIndex=0');time.sleep(1);shot('closedrthread')
   print(js('const z=a.multiMessageBrowser.contentDocument;return [z.documentElement.getAttribute("cb-thread"),z.querySelectorAll(".cbLetter").length,z.querySelector(".cbOpen .cbLetterText")?.textContent.slice(0,60)]'))
   js('a.multiMessageBrowser.contentDocument.querySelector(".cbOpen .cbAddressFold").click()');shot('rthread')
-  assert js('''const md=a.multiMessageBrowser.contentDocument,mw=md.defaultView,addr=md.querySelector(".cbOpen .cbAddress");
-   addr.dispatchEvent(new mw.MouseEvent("contextmenu",{bubbles:true,cancelable:true,button:2,clientX:20,clientY:20}));
-   const menu=md.querySelector(".cbAddressMenu:popover-open");return menu?.querySelectorAll('[role="menuitem"]').length===2&&menu.textContent.includes("@example.test")''')
-  js('const md=a.multiMessageBrowser.contentDocument;md.querySelector(".cbAddressMenu button").click()')
-  assert js('return !a.multiMessageBrowser.contentDocument.querySelector(".cbAddressMenu")')
+  def thread_eval(code):return js('const b=a.multiMessageBrowser.contentWindow,m=b.document,q=k=>m.querySelector(k);'+code)
+  sender=thread_eval('return q(".cbOpen .cbIdentity strong").textContent')
+  addresses={"Alicja Borowska":"alicja@example.test","Adam Nowak":"adam@example.test"}
+  assert sender in addresses,sender
+  email=addresses[sender]
+  copy_menu(thread_eval,".cbOpen .cbIdentity strong",email,sender+" <"+email+">")
+  copy_menu(thread_eval,".cbOpen .cbAddress",email,sender+" <"+email+">")
+  copy_menu(thread_eval,".cbOpen .cbFirst","biuro@example.test","Biuro Mariny <biuro@example.test>")
 
   assert js('const root=a.multiMessageBrowser.contentDocument.querySelector(".cbOpen");return root.querySelector(".cbFirst").textContent.includes("biuro@example.test")&&!root.querySelector(".cbAddressList").textContent.includes("biuro@example.test")')
-  js('const z=a.multiMessageBrowser.contentDocument.querySelector(".cbOpen");z.querySelector("[data-group=cc]").click();z.querySelector(".cbViewWrap>.cbBtn").click();z.querySelector("[data-action=messageInfo]").click()');shot('rthreadinfo')
+  thread_eval('q(".cbOpen [data-group=cc]").click()')
+  for i in (0,1):
+   full=f"Jan Testowy <jan{i}@example.test>"
+   copy_menu(thread_eval,".cbOpen .cbAddressList .cbMailAddress",f"jan{i}@example.test",full,match=full)
+  js('const z=a.multiMessageBrowser.contentDocument.querySelector(".cbOpen");z.querySelector(".cbViewWrap>.cbBtn").click();z.querySelector("[data-action=messageInfo]").click()');shot('rthreadinfo')
 
   js('a.multiMessageBrowser.contentDocument.querySelector(".cbInfo:popover-open").hidePopover();Services.prefs.setIntPref("mail.pane_config.dynamic",2)');time.sleep(.8)
   for width in [850,730,640,480,350]:
@@ -187,6 +242,15 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
     conv('menu.querySelector("[data-action=headerDetails]").click()')
   conv('menu.querySelector("[data-action=tabs]").click()');time.sleep(.8)
   assert js('return !!Services.wm.getMostRecentWindow("mail:messageWindow")')
+  def reader_eval(code):return js('const reader=Services.wm.getMostRecentWindow("mail:messageWindow"),b=reader.document.getElementById("messageBrowser").contentWindow,m=b.document,q=k=>m.querySelector(k);'+code)
+  for attempt in range(25):
+   if reader_eval('return !!q(".cbAddressBrief .cbFirst")'):break
+   time.sleep(.1)
+  else:raise AssertionError("Reader recipient not available")
+  copy_menu(reader_eval,".cbAddressBrief .cbFirst","biuro@example.test","Biuro Mariny <biuro@example.test>")
+  assert reader_eval('return !q("#expandedfromRow .header-recipient.cbMailAddress")')
+  print("Address copy: bottom, side, standalone, and consecutive conversation addresses passed")
+
  finally:
   try:send('Marionette:Quit',flags=['eForceQuit']);p.wait(timeout=4)
   except:p.terminate();p.wait()

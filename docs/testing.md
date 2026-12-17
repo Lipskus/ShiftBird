@@ -6,6 +6,19 @@ Build the XPI using the commands in the [README](../README.md). Run tests from t
 
 Run `python tests/search_profiles.py 162.0` and repeat with `153.9.0esr`. The test adds a temporary driver to a copy of the XPI in a disposable profile. It saves three criteria, switches profiles, runs a real local search, presses F7 again and reopens the finder. The browser checks in `tests/check.py` also exercise empty fields, validation, delayed results, restoration, keyboard input and narrow layouts.
 
+### Reported search and address regressions
+
+Run `node --test qa/search-join.cjs qa/address-menu.cjs` and `node tests/search-match.cjs`. For native checks, run the following for stable and ESR in isolated, disposable profiles:
+
+```sh
+python tests/search_profiles.py 162.0 --restart
+python tests/recipients.py 162.0
+```
+
+The restart check launches the same physical profile twice, requires the existing saved profiles on the second launch, and checks both real AND/OR result counts. It verifies explicit saves, restoring a draft, rapid toggles and the last join choice after reopening the finder and Thunderbird.
+
+The recipient check writes a synthetic sentinel before every clipboard operation, then verifies exact email/name+email, positioning, left-clicking single To with or without Bcc expanded, keyboard opening, Escape and separate consecutive addresses. It exercises bottom, side, standalone and conversation layouts. Never run these clipboard tests against a personal profile or desktop clipboard session. The Extended regression workflow runs the focused `reported` suite for pull requests on both stable and ESR, while normal push/schedule checks remain unchanged; the compatibility core also runs the restart scenario.
+
 ## Toolbar integration
 
 Run `node tests/integration-prefs.cjs` to check first run and migration from earlier defaults. The temporary Thunderbird test driver skips the first-run wizard and inserts deliberately overlapping, clipped and duplicate controls to verify the diagnostic report.

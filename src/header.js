@@ -22,7 +22,7 @@
   // Native Thunderbird address widgets retain their own context menu. Only
   // ShiftBird-rendered address text needs a local copy menu.
   const addressMenus=new WeakMap();
-  function bindAddressMenu(target,address,trigger=target){
+  function bindAddressMenu(target,address,trigger=target,openOnClick=false){
    if(!address?.email)return target;
    const d=target.ownerDocument,w=d.defaultView;
    const email=address.email,full=addressText(address);
@@ -30,9 +30,9 @@
    if(trigger===target)target.tabIndex=0;
    trigger.setAttribute("aria-haspopup","menu");
    const open=e=>{
-    const keyboard=e.type==="keydown";
-    if(keyboard&&!(e.key==="ContextMenu"||(e.shiftKey&&e.key==="F10")))return;
-    if(!keyboard&&trigger!==target&&!target.contains(e.target)&&e.target!==trigger)return;
+    const keydown=e.type==="keydown",keyboard=keydown||(e.type==="click"&&e.detail===0);
+    if(keydown&&!(e.key==="ContextMenu"||(e.shiftKey&&e.key==="F10")))return;
+    if(!openOnClick&&!keyboard&&trigger!==target&&!target.contains(e.target)&&e.target!==trigger)return;
     e.preventDefault();e.stopPropagation();
     addressMenus.get(d)?.();
     const menu=make(d,"div","cbAddressMenu");
@@ -83,6 +83,7 @@
    };
    trigger.addEventListener("contextmenu",open);
    trigger.addEventListener("keydown",open);
+   if(openOnClick)trigger.addEventListener("click",open);
    return target;
   }
   function showReplyAddress(h,groups,opened){
@@ -102,8 +103,12 @@
     if(key==="reply-to")continue;
     const first=addresses[0],n=addresses.length,to=key==="to";
     if(to&&n===1&&!showReplyAddress(hdr,groups,new Set(["to"]))){
-     const plain=make(d,"span","cbAddressFold cbSingle");
-     plain.append(make(d,"span","cbTo",label),bindAddressMenu(make(d,"span","cbFirst",addressText(first)),first));
+     // A single visible recipient is an actionable address, not inert text.
+     // Both the label and address open its menu without expanding an empty group.
+     const plain=make(d,"button","cbAddressFold cbSingle");
+     plain.type="button";plain.title=addressText(first);
+     plain.setAttribute("aria-label",label+" · "+addressText(first));
+     plain.append(make(d,"span","cbTo",label),bindAddressMenu(make(d,"span","cbFirst",addressText(first)),first,plain,true));
      holder.append(plain);continue;
     }
     const caption=label+" · "+(to?addressText(first)+(n>1?" +"+(n-1):""):n);
@@ -274,7 +279,7 @@
      groups=o.recipients?recipientGroups(m,w.currentHeaderData):[];
      for(const k of opened)if(!groups.some(g=>g.key===k))opened.delete(k);
      recipientButtons(fold,groups,opened,sync,m);
-     for(const btn of fold.querySelectorAll("button"))btn.setAttribute("aria-controls","expanded"+btn.dataset.group+"Row");
+     for(const btn of fold.querySelectorAll("button[data-group]"))btn.setAttribute("aria-controls","expanded"+btn.dataset.group+"Row");
      if(fold.firstChild?.dataset.group&&groups.some(g=>g.key==="reply-to"))fold.firstChild.setAttribute("aria-controls",fold.firstChild.getAttribute("aria-controls")+" expandedreply-toRow");
      addressKey=key;
     }

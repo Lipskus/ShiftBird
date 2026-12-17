@@ -971,3 +971,7 @@ notification-message[value="remoteContent"],notification[value="remoteContent"]{
 .cbAddressMenuLabel{padding:5px 9px;overflow-wrap:anywhere;opacity:.8;border-bottom:1px solid var(--cb-line)}
 .cbAddressMenu .cbBtn{display:flex;justify-content:start;padding:5px 9px;min-height:28px;white-space:normal;text-align:start;border:0;background:transparent;color:inherit}
 .cbAddressMenu .cbBtn:is(:hover,:focus-visible){background:var(--cb-hi)}
+
+/* A lone compact recipient has no group to expand: open its address menu. */
+button.cbSingle{border:0;padding:0;background:transparent;color:inherit;font:inherit;font-size:12px;cursor:pointer;text-align:start}
+button.cbSingle:hover .cbFirst,button.cbSingle:focus-visible .cbFirst{text-decoration:underline}
