@@ -71,6 +71,25 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
    sys.exit(0)
   js('a.sortController.sortThreaded()');time.sleep(.5)
   js('a.paneLayout.messagePaneSplitter.height=440;if(!a.gDBView.isContainerOpen(0))a.gDBView.toggleOpenState(0);a.threadTree.selectedIndex=2');time.sleep(.9)
+  if "--observe-131" in sys.argv:
+   # Capture the released UI only. A missing menu is an observed defect.
+   for view,label in [(0,"cards"),(1,"table")]:
+    js(f'Services.prefs.setIntPref("mail.threadpane.listview",{view})')
+    time.sleep(.8)
+    assert js('return a.threadTree.selectedIndex===2')
+    shot(label)
+   js('a.threadTree.selectedIndex=4')
+   time.sleep(.8)
+   shot("recipient")
+   result=m('''const target=q(".cbSingle .cbFirst");
+    if(!target?.getClientRects().length)throw Error("Missing custom recipient");
+    const r=target.getBoundingClientRect();
+    const event=new b.MouseEvent("contextmenu",{bubbles:true,cancelable:true,button:2,clientX:r.x+r.width/2,clientY:r.y+r.height/2});
+    target.dispatchEvent(event);
+    return [event.defaultPrevented,!!q(".cbAddressMenu:popover-open")]''')
+   print("Store custom recipient: context handled, custom menu visible",result)
+   assert result==[False,False], "Recheck the recorded 1.3.1 menu defect"
+   sys.exit(0)
   if headers:
    optional_headers.run(js,m,shot)
    sys.exit(0)
