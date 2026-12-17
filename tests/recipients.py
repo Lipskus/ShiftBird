@@ -76,17 +76,17 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
     target='Array.from(m.querySelectorAll('+json.dumps(selector)+')).find(x=>x.textContent.trim()==='+json.dumps(match)+')' if match is not None else 'q('+json.dumps(selector)+')'
     opened=evaluate('''const target='''+target+''';if(!target)return [];
      target.scrollIntoView({block:"nearest"});
-     const r=target.getBoundingClientRect(),x=r.left+Math.min(r.width/2,20),y=r.top+r.height/2;
-     if(!r.width||!r.height)return [];
+     const r=target.getClientRects()[0];if(!r?.width||!r?.height)return [];
+     const x=r.left+Math.min(r.width/2,20),y=r.top+r.height/2;
      const key='''+json.dumps(keyboard)+''';
      if(key){
       target.closest("button")?.focus();if(!target.closest("button"))target.focus();
       target.dispatchEvent(new b.KeyboardEvent("keydown",{key:"F10",shiftKey:true,bubbles:true,cancelable:true}));
-     }else if('''+json.dumps(left)+'''){
-      b.windowUtils.sendMouseEvent("mousedown",x,y,0,1,0);
-      b.windowUtils.sendMouseEvent("mouseup",x,y,0,1,0);
      }else{
-      b.windowUtils.sendMouseEvent("contextmenu",x,y,2,1,0);
+      const hit=m.elementFromPoint(x,y);
+      if(!hit||!target.contains(hit))return ["hit-test",hit?.outerHTML?.slice(0,200)];
+      const left='''+json.dumps(left)+''';
+      hit.dispatchEvent(new b.MouseEvent(left?"click":"contextmenu",{bubbles:true,cancelable:true,button:left?0:2,detail:1,clientX:x,clientY:y}));
      }
      const menus=m.querySelectorAll(".cbAddressMenu:popover-open"),menu=menus[0];
      if(menus.length!==1)return [];
