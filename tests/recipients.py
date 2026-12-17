@@ -71,6 +71,19 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
    sys.exit(0)
   js('a.sortController.sortThreaded()');time.sleep(.5)
   js('a.paneLayout.messagePaneSplitter.height=440;if(!a.gDBView.isContainerOpen(0))a.gDBView.toggleOpenState(0);a.threadTree.selectedIndex=2');time.sleep(.9)
+  if "--probe" in sys.argv:
+   for idx in [2,4]:
+    js(f'a.threadTree.selectedIndex={idx}');time.sleep(.7)
+    print(m('''return q("#expandedfromBox").outerHTML.slice(0,2400)'''))
+    for sel in ['#expandedfromBox .recipient-multi-line-name','#expandedfromBox .recipient-multi-line-address','.cbFirst']:
+     print(sel,m('''const el=q("'''+sel+'''");if(!el)return null;
+       const r=el.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2,hit=m.elementFromPoint(x,y);
+       b.__popup="";m.addEventListener("popupshowing",ev=>{b.__popup=ev.target.id},{once:true,capture:true});
+       hit.dispatchEvent(new b.MouseEvent("contextmenu",{bubbles:true,cancelable:true,button:2,clientX:x,clientY:y}));
+       return [r.width,hit.outerHTML.slice(0,175),getComputedStyle(el).pointerEvents]'''))
+     time.sleep(.25)
+     print(m('''const list=[...m.querySelectorAll("menupopup")].filter(x=>x.state==="open");const res=[b.__popup,list.map(x=>[x.id,x.triggerNode?.localName])];for(const x of list)x.hidePopup();return res'''))
+   sys.exit(0)
   if headers:
    optional_headers.run(js,m,shot)
    sys.exit(0)

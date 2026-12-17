@@ -1,0 +1,38 @@
+name: ShiftBird address and profile checks
+on:
+  push:
+    branches: [fix/search-join-and-address-menu]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    strategy:
+      fail-fast: false
+      matrix:
+        channel: [stable]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - run: |
+          python3 build.py
+          python3 ci/thunderbird.py resolve "${{ matrix.channel }}"
+          python3 ci/thunderbird.py install
+          python3 ci/thunderbird.py prepare
+      - run: |
+          v=$(jq -r .version report/build.json)
+          python3 - "$v" <<'PY'
+          import sys,zipfile
+          z=zipfile.ZipFile(sys.argv[1]+'/thunderbird/omni.ja')
+          for name in z.namelist():
+            if name.endswith(('.js','.mjs','.css')) and 'messenger' in name:
+              s=z.read(name).decode(errors='ignore')
+              if 'recipient-multi-line' in s and ('contextmenu' in s or 'hover' in s):
+                print(name)
+                for i,l in enumerate(s.splitlines()):
+                  if 'contextmenu' in l.lower() or 'recipient-multi-line' in l or 'emailAddressPopup' in l:print(i,l[:130])
+          PY
+          bash ci/offline.sh python3 -u tests/recipients.py "$v" --probe
