@@ -1,5 +1,9 @@
 # ShiftBird 1.4 architecture progress
 
+## 2026-12-18 · Standard-API workspace roadmap planning
+
+Adam requested a roadmap following the feasibility research. [New gated roadmap](architecture-workspace-roadmap.md) defines six target weeks of test-only feasibility (W1–W6), then an explicit maintainer choice at D1 and a conditional eight-week implementation/regression path (W7–W14). The first task remains original stage 6 plus fixture preparation, not production migration. Keep the existing branch, package/permissions and acceptance gates; preserve legacy implementation until proven and approved. Safety/identity/vault, native handoffs, realistic same-revision 250k performance and independent security review are mandatory before recommending a standard-only release. No test or runtime change in this planning update; no skipped test credited, no release authorization or date. The existing Thursday schedule is unchanged; reporting uses original stage and workspace W numbering. No repeated audit or assumed store baseline.
+
 ## 2026-12-18 · Alternative workspace research (documentation evidence)
 
 Adam requested a comprehensive search of Thunderbird API documentation to investigate an Experiment-free custom mail space, with security of users as a priority. [Feasibility report](architecture-workspace-feasibility.md) records 236 successfully parsed and hash-matched JSON schemas (four exact ESR/Release MV2/MV3 upstream refs) and the four associated permission description files, documentation, relevant guides and the feature-to-API matrix. No workspace code or manifest changes. New standard candidates include spaces.create for an extension-owned view, sorted messages.list and getHeaders from TB 153, messengerUtilities helpers, contact photos and folder quota. MV3 provides no missing native chrome or secret-storage solution. The report proposes an isolated read-only space spike before considering a product change.
