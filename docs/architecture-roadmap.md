@@ -12,6 +12,8 @@ Weeks originally started at confirmed store availability of the baseline release
 
 **Recovery and distribution readiness:** See the [2026-12-17 recovery plan](architecture-recovery-plan.md) for the proposed six-week, gate-driven sequence following ATN rejection. It adds preparation for an independent single-XPI distribution route and upstream API proposals, while retaining every engineering and QA gate below. Neither publication nor external communication is authorized by this plan.
 
+**2026-12-18 alternative architecture research:** [Experiment-free custom workspace feasibility](architecture-workspace-feasibility.md) examines all 240 upstream schema/permission files across supported ESR and Release, MV2 and MV3. An extension-owned space is promising for ShiftBird's appearance without native chrome ownership. Secure storage migration, protected-message rendering, mailbox write permissions, native integration and large-folder performance remain gates. The proposal does not authorize removal of legacy code or permissions changes; stage 6 remains the next eligible engineering stage. Independent distribution is subject to Thunderbird security policies too.
+
 | Weeks | Work | Condition for advancing |
 |---|---|---|
 | 1–4 | Stabilize 1.3.x. Collect voluntary reports, reproduce defects on synthetic mail, fix critical bugs and keep compatibility checks running. Freeze new features. | Record the actual store package hash separately from the development build. Save baseline screenshots, supported versions, performance results and known failures. If feedback is sparse, record the gap. |
