@@ -1,0 +1,68 @@
+name: Publish ShiftBird pre-release
+on:
+  push:
+    branches: ['release-*']
+    paths:
+      - '.release/**'
+      - '.github/workflows/publish-release.yml'
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: startsWith(github.ref, 'refs/heads/release-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Verify the existing package and publish without rebuilding
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, os, re, subprocess, zipfile
+          from pathlib import Path
+          
+          def require(condition, message):
+              if not condition:
+                  raise SystemExit(message)
+          
+          release_dir = Path('.release')
+          metadata = json.loads((release_dir / 'release.json').read_text(encoding='utf-8'))
+          version = metadata['version']
+          require(re.fullmatch(r'\d+\.\d+\.\d+', version), 'Invalid version')
+          tag = metadata['tag']
+          require(re.fullmatch(r'v' + re.escape(version) + r'-pre\.[1-9]\d*', tag), 'Invalid pre-release tag')
+          require(os.environ['GITHUB_REF_NAME'] == 'release-' + tag[1:], 'Branch and tag differ')
+          source = metadata['source_commit']
+          require(re.fullmatch(r'[a-f0-9]{40}', source), 'Invalid source commit')
+          expected = metadata['sha256']
+          require(re.fullmatch(r'[a-f0-9]{64}', expected), 'Invalid SHA-256')
+          package = release_dir / f'ShiftBird-{version}.xpi'
+          require(package.is_file() and not package.is_symlink(), 'Missing package')
+          require(hashlib.sha256(package.read_bytes()).hexdigest() == expected, 'Package SHA-256 mismatch')
+          with zipfile.ZipFile(package) as archive:
+              require(archive.testzip() is None, 'Invalid XPI archive')
+              manifest = json.loads(archive.read('manifest.json'))
+              require(manifest['name'] == 'ShiftBird' and manifest['version'] == version, 'Manifest version mismatch')
+              require(manifest['browser_specific_settings']['gecko']['id'] == '{565b5f33-1ed0-4c2e-95d2-6235940dd277}', 'Unexpected add-on ID')
+          checksum = release_dir / 'SHA256SUMS'
+          checksum.write_text(f'{expected}  {package.name}\n', encoding='ascii')
+          repo = os.environ['GITHUB_REPOSITORY']
+          resolved = subprocess.check_output(['gh', 'api', f'repos/{repo}/commits/{source}', '--jq', '.sha'], text=True).strip()
+          require(resolved == source, 'Source commit not verified')
+          # Do not replace an existing release or attach a package to an unrelated tag.
+          existing = subprocess.run(['git', 'ls-remote', '--exit-code', 'origin', f'refs/tags/{tag}'], check=False)
+          require(existing.returncode == 2, 'Tag already exists or could not be checked; refusing publication')
+          notes = release_dir / 'notes.md'
+          require(notes.is_file(), 'Missing release notes')
+          subprocess.run(['gh', 'release', 'create', tag, str(package), str(checksum), '--repo', repo, '--target', source, '--title', f'ShiftBird {version} (pre-release)', '--notes-file', str(notes), '--prerelease', '--latest=false'], check=True)
+          PY
