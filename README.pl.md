@@ -9,7 +9,7 @@ Kod w repozytorium · 1.3.2 · [Testy zgodności](docs/testing.md#continuous-com
 
 ShiftBird przywraca w Thunderbirdzie klasyczny układ poczty z gęstą listą wiadomości. Dopisz prywatną notatkę do maila, wstaw gotową odpowiedź i porównaj duplikaty kontaktów przed zapisaniem ich w książce adresowej.
 
-**[Aktualne wydania testowe](https://github.com/Lipskus/ShiftBird/releases)** · **[Pobierz ShiftBird 1.3.0](https://github.com/Lipskus/ShiftBird/raw/main/downloads/ShiftBird-1.3.0.xpi)** · [SHA-256](downloads/SHA256SUMS) · [Konfiguracja asystenta AI](docs/assistant.md) · Thunderbird 153–162
+**[Najnowsze wydanie](https://github.com/Lipskus/ShiftBird/releases/latest)** · **[Pobierz ShiftBird 1.3.0](https://github.com/Lipskus/ShiftBird/raw/main/downloads/ShiftBird-1.3.0.xpi)** · [SHA-256](downloads/SHA256SUMS) · [Konfiguracja asystenta AI](docs/assistant.md) · Thunderbird 153–162
 
 [![Lista wiadomości i podgląd dolny](docs/images/promo-bottom.png)](docs/images/promo-bottom.png)
 

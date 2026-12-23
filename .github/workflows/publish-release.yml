@@ -1,10 +1,5 @@
-name: Publish ShiftBird pre-release
+name: Publish ShiftBird pre-release (explicit manual)
 on:
-  push:
-    branches: ['release-*']
-    paths:
-      - '.release/**'
-      - '.github/workflows/publish-release.yml'
   workflow_dispatch:
 permissions: {}
 concurrency:

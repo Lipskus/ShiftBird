@@ -5,6 +5,8 @@ on:
     paths:
       - 'src/manifest.json'
       - '.github/workflows/auto-release.yml'
+      - 'qa/release_gate.py'
+      - 'qa/release_gate_test.py'
   workflow_dispatch:
     inputs:
       publish:
@@ -71,6 +73,7 @@ jobs:
           node --test qa/*.cjs
           python3 qa/guard_test.py
           python3 qa/readiness_test.py
+          python3 qa/release_gate_test.py
           python3 qa/corpus.py
       - name: Stage exactly the tested XPI
         id: package
@@ -101,9 +104,27 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  publish:
+  gate:
     needs: build
-    if: github.ref == 'refs/heads/main' && needs.build.result == 'success'
+    if: github.ref == 'refs/heads/main' && needs.build.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    # The endurance suite permits jobs of up to 182 minutes, plus runner queue time.
+    timeout-minutes: 250
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Wait for all six required test suites for this exact main commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 qa/release_gate.py --source "$GITHUB_SHA" --wait-seconds 14400
+
+  publish:
+    needs: [build, gate]
+    if: always() && github.ref == 'refs/heads/main' && needs.build.result == 'success' && (needs.build.outputs.publish != 'true' || needs.gate.result == 'success')
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     permissions:
@@ -144,25 +165,25 @@ jobs:
                   raise SystemExit('Unexpected add-on identity')
           print(f'Verified {name}: {digest}')
           PY
-      - name: Publish new pre-release without overwriting existing tags
+      - name: Publish standard release after all required tests without overwriting existing tags
         if: needs.build.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag="v$VERSION-pre.1"
+          tag="v$VERSION"
           remote="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
           status=0
-          git ls-remote --exit-code "$remote" "refs/tags/$tag" "refs/tags/v$VERSION" || status=$?
+          git ls-remote --exit-code "$remote" "refs/tags/$tag" || status=$?
           if [[ "$status" != 2 ]]; then
             echo 'Tag already exists or could not be checked; refusing to overwrite any release.' >&2
             exit 1
           fi
-          printf 'Automated development package of ShiftBird %s.\n\nSource: `%s`\n\nSHA-256: `%s`\n\nReproducible build and package-level policy/regression checks passed. Manual sign-off and full client validation are not established by this workflow. This is not the latest stable release.\n\n[Build run](%s/%s/actions/runs/%s)\n' "$VERSION" "$GITHUB_SHA" "$EXPECTED_SHA256" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" > release-notes.md
+          printf 'Automated release of ShiftBird %s.\n\nSource: `%s`\n\nSHA-256: `%s`\n\nReproducible package build, package-level checks and all six required automated test suites passed for this exact source commit. GitHub publication is not an ATN approval or proof of manual acceptance.\n\n[Build run](%s/%s/actions/runs/%s)\n' "$VERSION" "$GITHUB_SHA" "$EXPECTED_SHA256" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" > release-notes.md
           gh release create "$tag" "candidate/ShiftBird-$VERSION.xpi" candidate/SHA256SUMS \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "ShiftBird $VERSION (pre-release)" --notes-file release-notes.md \
-            --prerelease --latest=false
+            --title "ShiftBird $VERSION" --notes-file release-notes.md \
+            --latest
           gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" > released.json
           gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" > released-ref.json
           python3 - <<'PY'
@@ -174,7 +195,7 @@ jobs:
           name = f"ShiftBird-{os.environ['VERSION']}.xpi"
           assets = {asset['name']: asset for asset in info['assets']}
           checksum_digest = 'sha256:' + hashlib.sha256(Path('candidate/SHA256SUMS').read_bytes()).hexdigest()
-          if not info['prerelease'] or info['draft'] or info['target_commitish'] != os.environ['GITHUB_SHA'] or ref['object']['sha'] != os.environ['GITHUB_SHA'] or assets.get(name, {}).get('digest') != expected or assets.get('SHA256SUMS', {}).get('digest') != checksum_digest:
+          if info['prerelease'] or info['draft'] or info['target_commitish'] != os.environ['GITHUB_SHA'] or ref['object']['sha'] != os.environ['GITHUB_SHA'] or assets.get(name, {}).get('digest') != expected or assets.get('SHA256SUMS', {}).get('digest') != checksum_digest:
               raise SystemExit('Published release could not be verified')
           print(info['html_url'])
           PY
