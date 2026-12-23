@@ -1,0 +1,183 @@
+name: Build and publish ShiftBird versions
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/manifest.json'
+      - '.github/workflows/auto-release.yml'
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publish the current version if it has not been released (otherwise dry-run)'
+        required: true
+        type: boolean
+        default: false
+
+permissions: {}
+concurrency:
+  group: shiftbird-auto-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      publish: ${{ steps.plan.outputs.publish }}
+      sha256: ${{ steps.package.outputs.sha256 }}
+      artifact_name: ${{ steps.package.outputs.artifact_name }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Determine whether the version increased
+        id: plan
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+          REQUEST_PUBLISH: ${{ inputs.publish || false }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, subprocess
+          from pathlib import Path
+          def parse_version(version):
+              if not isinstance(version, str) or not re.fullmatch(r'(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)', version):
+                  raise SystemExit('Manifest version must contain three non-negative integer components')
+              return tuple(map(int, version.split('.')))
+          version = json.loads(Path('src/manifest.json').read_text(encoding='utf-8'))['version']
+          parsed = parse_version(version)
+          if os.environ['GITHUB_EVENT_NAME'] == 'push':
+              before = os.environ.get('BEFORE_SHA', '')
+              if not re.fullmatch(r'[a-f0-9]{40}', before) or before == '0' * 40:
+                  raise SystemExit('Cannot determine the previous version; publication refused')
+              previous = json.loads(subprocess.check_output(['git', 'show', before + ':src/manifest.json'], text=True))['version']
+              publish = parsed > parse_version(previous)
+              print(f'Version {previous} -> {version}; automatic publication: {publish}')
+          elif os.environ['GITHUB_EVENT_NAME'] == 'workflow_dispatch':
+              publish = os.environ.get('REQUEST_PUBLISH', '').lower() == 'true'
+              print(f'Manual run for {version}; publication: {publish}')
+          else:
+              raise SystemExit('Unsupported trigger')
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as out:
+              out.write(f'version={version}\npublish={str(publish).lower()}\n')
+          PY
+      - name: Reproducible build, security policy and package regression tests
+        run: |
+          python3 qa/release.py
+          node --test qa/*.cjs
+          python3 qa/guard_test.py
+          python3 qa/readiness_test.py
+          python3 qa/corpus.py
+      - name: Stage exactly the tested XPI
+        id: package
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, shutil
+          from pathlib import Path
+          version = os.environ['VERSION']
+          name = f'ShiftBird-{version}.xpi'
+          report = json.loads(Path('report/release.json').read_text(encoding='utf-8'))
+          candidate = Path('release-candidate')
+          candidate.mkdir()
+          package = Path('dist') / name
+          digest = hashlib.sha256(package.read_bytes()).hexdigest()
+          if report['name'] != name or report['sha256'] != digest or report['reproducible'] is not True:
+              raise SystemExit('Build report and tested artifact differ')
+          shutil.copyfile(package, candidate / name)
+          (candidate / 'SHA256SUMS').write_text(f'{digest}  {name}\n', encoding='ascii')
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as out:
+              out.write(f'sha256={digest}\nartifact_name=shiftbird-release-{os.environ["GITHUB_RUN_ATTEMPT"]}\n')
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ${{ steps.package.outputs.artifact_name }}
+          path: release-candidate/
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/main' && needs.build.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      actions: read
+      contents: write
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+      EXPECTED_SHA256: ${{ needs.build.outputs.sha256 }}
+      ARTIFACT_NAME: ${{ needs.build.outputs.artifact_name }}
+    steps:
+      - name: Download the tested artifact from this run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "$ARTIFACT_NAME" --dir candidate
+      - name: Verify transferred XPI bytes and identity
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, re, zipfile
+          from pathlib import Path
+          version = os.environ['VERSION']
+          digest = os.environ['EXPECTED_SHA256']
+          if not re.fullmatch(r'\d+\.\d+\.\d+', version) or not re.fullmatch(r'[a-f0-9]{64}', digest):
+              raise SystemExit('Invalid build outputs')
+          name = f'ShiftBird-{version}.xpi'
+          candidate = Path('candidate')
+          package = candidate / name
+          if set(p.name for p in candidate.iterdir()) != {name, 'SHA256SUMS'}:
+              raise SystemExit('Unexpected artifact contents')
+          if hashlib.sha256(package.read_bytes()).hexdigest() != digest:
+              raise SystemExit('Transferred XPI digest mismatch')
+          if (candidate / 'SHA256SUMS').read_text(encoding='ascii') != f'{digest}  {name}\n':
+              raise SystemExit('Transferred checksum manifest mismatch')
+          with zipfile.ZipFile(package) as archive:
+              if archive.testzip() is not None:
+                  raise SystemExit('Invalid XPI')
+              manifest = json.loads(archive.read('manifest.json'))
+              if (manifest['name'], manifest['version'], manifest['browser_specific_settings']['gecko']['id']) != ('ShiftBird', version, '{565b5f33-1ed0-4c2e-95d2-6235940dd277}'):
+                  raise SystemExit('Unexpected add-on identity')
+          print(f'Verified {name}: {digest}')
+          PY
+      - name: Publish new pre-release without overwriting existing tags
+        if: needs.build.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="v$VERSION-pre.1"
+          remote="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          status=0
+          git ls-remote --exit-code "$remote" "refs/tags/$tag" "refs/tags/v$VERSION" || status=$?
+          if [[ "$status" != 2 ]]; then
+            echo 'Tag already exists or could not be checked; refusing to overwrite any release.' >&2
+            exit 1
+          fi
+          printf 'Automated development package of ShiftBird %s.\n\nSource: `%s`\n\nSHA-256: `%s`\n\nReproducible build and package-level policy/regression checks passed. Manual sign-off and full client validation are not established by this workflow. This is not the latest stable release.\n\n[Build run](%s/%s/actions/runs/%s)\n' "$VERSION" "$GITHUB_SHA" "$EXPECTED_SHA256" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" > release-notes.md
+          gh release create "$tag" "candidate/ShiftBird-$VERSION.xpi" candidate/SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "ShiftBird $VERSION (pre-release)" --notes-file release-notes.md \
+            --prerelease --latest=false
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" > released.json
+          gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" > released-ref.json
+          python3 - <<'PY'
+          import hashlib, json, os
+          from pathlib import Path
+          info = json.loads(Path('released.json').read_text())
+          ref = json.loads(Path('released-ref.json').read_text())
+          expected = 'sha256:' + os.environ['EXPECTED_SHA256']
+          name = f"ShiftBird-{os.environ['VERSION']}.xpi"
+          assets = {asset['name']: asset for asset in info['assets']}
+          checksum_digest = 'sha256:' + hashlib.sha256(Path('candidate/SHA256SUMS').read_bytes()).hexdigest()
+          if not info['prerelease'] or info['draft'] or info['target_commitish'] != os.environ['GITHUB_SHA'] or ref['object']['sha'] != os.environ['GITHUB_SHA'] or assets.get(name, {}).get('digest') != expected or assets.get('SHA256SUMS', {}).get('digest') != checksum_digest:
+              raise SystemExit('Published release could not be verified')
+          print(info['html_url'])
+          PY
+      - name: Dry-run summary
+        if: needs.build.outputs.publish != 'true'
+        run: echo "Version $VERSION verified. No change of version or publication request; no release created." >> "$GITHUB_STEP_SUMMARY"

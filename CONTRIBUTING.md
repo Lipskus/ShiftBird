@@ -18,6 +18,20 @@ To verify the published download on Linux, run the following command.
 (cd downloads && sha256sum -c SHA256SUMS)
 ```
 
+## GitHub Releases
+
+An increase of the three-component version in `src/manifest.json` on `main` starts the **Build and publish ShiftBird versions** workflow. Update any other version labels required by `build.py` (including `src/options.html`) in the same commit. The workflow:
+
+1. Builds the XPI twice to check reproducibility, executes the package policy and regression checks, and uploads the tested XPI as an Actions artifact.
+2. Downloads that exact artifact, checks its SHA-256 and add-on identity, and publishes `ShiftBird-<version>.xpi` and `SHA256SUMS` as `v<version>-pre.1` if the version increased.
+3. Leaves existing tags/releases untouched. Unchanged or lower manifest versions only run a dry validation when the workflow is triggered.
+
+Automatic releases are **pre-releases**, not the latest stable release or an ATN submission. Full native/client QA and manual release sign-off remain required for promotion. For a missing release or a dry-run, launch the workflow manually from `main`; the `publish` input defaults to false. Do not use publication to replace an existing tag.
+
+To publish a previously compiled XPI without rebuilding, branch from `main` as `release-<version>-pre.<number>`, and add `.release/ShiftBird-<version>.xpi`, `.release/release.json` (version, tag, source_commit, sha256) and `.release/notes.md`. The **Publish ShiftBird pre-release** workflow validates the package and publishes from that exact source revision. The branch name and tag must match. Do not add release payloads to `main`.
+
+Download the current releases at [GitHub Releases](https://github.com/Lipskus/ShiftBird/releases). Verify downloaded assets from the download directory with `sha256sum -c SHA256SUMS`.
+
 ## Run the browser checks
 
 Use a virtual environment. Playwright downloads Chromium during initial setup.
