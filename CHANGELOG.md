@@ -2,16 +2,16 @@
 
 ## 1.3.4
 
-- Test the public update channel on Thunderbird ESR and Stable after publication, including profile data after restart.
+- Automatic updates are now tested on Thunderbird ESR and Stable with each release. The tests verify that settings and private notes are still available after Thunderbird restarts.
 
 ## 1.3.3
 
-- Enable native Thunderbird updates from stable GitHub Releases with SHA-256 and compatibility bounds. Install this or a later XPI once over an older version.
+- Thunderbird can now update ShiftBird directly from GitHub Releases. It checks compatibility and the package checksum before installation.
 
 ## 1.3.2
 
-- Remember the AND/OR choice when reopening the advanced finder, without silently overwriting a saved profile.
-- Offer copy email and copy name and email commands on custom message and conversation address labels. Keep native Thunderbird address menus unchanged. Make a single To field actionable with left and right clicks.
+- Advanced search remembers your AND/OR choice when you reopen it. Saved profiles stay unchanged until you save your edits.
+- Right-click an address in a message or conversation to copy the email address alone or with the name. Left-click and right-click both work when the To field has a single recipient.
 
 ## 1.3.1
 

@@ -4,3 +4,13 @@ __pycache__/
 .venv/
 .DS_Store
 Thumbs.db
+
+# Local QA and release output
+/report/
+/reference/
+/release-candidate/
+/probe.xpi
+/promo-*.png
+/[0-9]*.[0-9]*.log
+/[0-9]*.[0-9]*/
+/*.tar.xz

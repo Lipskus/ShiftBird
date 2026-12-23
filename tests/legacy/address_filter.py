@@ -1,4 +1,4 @@
-"""From the project directory run PYTHONPATH=tests python native106.py 162.0 with Thunderbird unpacked under 162.0/thunderbird/ and the XPI in dist/."""
+"""Run from the repository root with PYTHONPATH=tests python tests/legacy/address_filter.py 162.0 smart."""
 from pathlib import Path
 from package_path import xpi
 import tempfile,sys,time,json,base64,socket,subprocess,os
@@ -6,7 +6,7 @@ from email.message import EmailMessage
 from email.policy import SMTP
 v=sys.argv[1]
 mode=sys.argv[2] if len(sys.argv)>2 else "smart"
-port=3358+20*int('light' in sys.argv)+["smart","classic","extended"].index(mode)*2+int("esr" in v)
+port=3201+20*int('light' in sys.argv)+["smart","classic","extended"].index(mode)*2+int("esr" in v)
 with tempfile.TemporaryDirectory(dir='.') as tmp:
  root=Path(tmp).resolve()
  box=root/'Mail/Local Folders';box.mkdir(parents=True)
@@ -30,9 +30,6 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
    hr=[12,13,14][i-1] if i<=3 else (15-i if i<9 else 26-i)
    stamp=f'{"Mon" if day==14 else "Sun"}, {day} Dec 2026 {hr:02}:{i*11%60:02}:'
    m['Date']=stamp+'42 +0000';m['Received']='from smtp.example.test by mail.example.test; '+stamp+'47 +0000'
-   if i==3:
-    from email.utils import formatdate
-    m.replace_header('Received','from smtp.example.test by mail.example.test; '+formatdate(localtime=True))
    if i not in (4,6,9,10,14):m['X-Mozilla-Status']='0005' if i in (3,7,12) else '0001'
    bodies=['Dzień dobry,\n\nDo you have a berth for a 10-metre yacht this weekend? We will need shore power for two nights.\n\nMany thanks,\nEmma','Hi Emma,\n\nBerth B12 is available on the second pontoon. Water and shore power are included. What time do you expect to arrive?\n\nBest,\nJames','Dzień dobry,\n\nDziękuję za odpowiedź. Proszę zarezerwować miejsce B12 od soboty do poniedziałku.\nPlanujemy przypłynąć w sobotę około godziny 16.00.\n\nCzy klucz do bramy możemy odebrać w biurze mariny?\n\nPozdrawiam serdecznie,\nEmma Carter','The revised plan includes the new visitor berths on the east pontoon.','Registration closes this Friday. We have 24 boats on the starting list.','The morning session starts at 10 am in the clubhouse.','Dzień dobry, potwierdzam rezerwację miejsca B12. Klucze będą czekały w biurze mariny.','The replacement cards are ready for collection at reception.','All life rings have been checked and the list is ready for review.','The electricians will start work on the west pier on Tuesday.','Please send any agenda items by the end of the week.','Your order is scheduled to arrive on Wednesday morning.','The first launch slot is now available in March.','The new edition includes the revised approach chart.','We have reserved a table at the sailing club.','The latest inspection covered pontoons A through D.','Please register visiting vehicles at the office.','Welcome to North Pier Marina.']
    body=bodies[i-1].replace('\\n','\n')
@@ -79,29 +76,35 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
      if name=="common.js": data=data.replace(b'actionLayout:"smart"',b'actionLayout:"'+mode.encode()+b'"')
      out.writestr(name,data)
    pkg=root/"variant.xpi"
-  if os.environ.get("SECONDS_BASELINE"):
-   with zipfile.ZipFile(os.environ["SECONDS_BASELINE"]) as old,zipfile.ZipFile(root/"seconds.xpi","w") as out:
-    for name in old.namelist():
-     data=old.read(name)
-     if name=="background.js":
-      data+=b'\nstarted.then(()=>api.storage.local.set({options:{...defaults,lang:"pl",timeSeconds:true},welcomeSeen:true}));'
-     out.writestr(name,data)
-   send("Addon:Install",path=str(root/"seconds.xpi"),temporary=True)
-   time.sleep(3)
-   js('t.switchToTab(t.tabInfo[0]);if(t.tabInfo.length>1)t.closeTab(t.tabInfo[1])')
-   js('a.displayFolder("mailbox://nobody@Local%20Folders/Marina")');time.sleep(1)
-   js("a.threadTree.selectedIndex=1");time.sleep(1)
-   before=m('return q(".cbDay")?.textContent')
-   print("Baseline",before)
-   assert before and before.count(":")==2
-   js("a.threadTree.selectedIndex=-1")
   print(send("Addon:Install",path=str(pkg),temporary=True));time.sleep(2)
   print(js('w.resizeTo(1680,970);t.switchToTab(t.tabInfo[0]);return t.tabInfo.map(x=>x.title)'));time.sleep(.6)
   js('if(t.tabInfo.length>1)t.closeTab(t.tabInfo[1])');time.sleep(.4)
   js('a.displayFolder("mailbox://nobody@Local%20Folders/Marina")');time.sleep(.8)
   js('a.sortController.sortThreaded()');time.sleep(.5)
   light='light' in sys.argv
-  exec(Path('steps108').read_text())
+  def query(s):
+   js('const el=d.querySelector(".cbSearchBox .cbQuery");el.value='+json.dumps(s)+';el.dispatchEvent(new w.Event("input",{bubbles:true}))')
+   time.sleep(.8)
+   return js('return a.gDBView.rowCount')
+  assert query('alipski')==3
+  assert query('ALIPSKI@FIRST')==1
+  assert query('')>=16
+  assert query('AlIpSkI')==3
+  print('Live filter OK')
+  shot('live-'+v)
+  js('const el=d.querySelector(".cbSearchBox .cbQuery");el.dispatchEvent(new w.KeyboardEvent("keydown",{key:"Enter",bubbles:true,cancelable:true}))')
+  time.sleep(2)
+  def result():
+   return js('''return [...Services.wm.getEnumerator(null)].map(x=>[x.location.href,...[...x.document.querySelectorAll("browser")].map(b=>[b.currentURI?.spec?.split("/").pop(),b.contentDocument?.querySelector(".rule input")?.value,b.contentDocument?.querySelector("#count")?.textContent,b.contentDocument?.querySelector("#status")?.textContent])])''')
+  print(result())
+  js('d.querySelector(".cbSearchBox [data-action=search]").click()')
+  time.sleep(1)
+  print(result())
+  for handle in send("WebDriver:GetWindowHandles"):
+   send("WebDriver:SwitchToWindow",handle=handle)
+   if js('return window.location.href.includes("extensionPopup")'):
+    shot("advanced-"+v)
+    break
  finally:
   try:send('Marionette:Quit',flags=['eForceQuit']);p.wait(timeout=4)
   except:p.terminate();p.wait()

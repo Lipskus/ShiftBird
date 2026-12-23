@@ -5,6 +5,7 @@ on:
     paths:
       - 'src/manifest.json'
       - '.github/workflows/auto-release.yml'
+      - 'ci/release_notes.py'
       - 'qa/release_gate.py'
       - 'qa/release_gate_test.py'
   workflow_dispatch:
@@ -100,6 +101,10 @@ jobs:
           with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as out:
               out.write(f'sha256={digest}\nartifact_name=shiftbird-release-{os.environ["GITHUB_RUN_ATTEMPT"]}\n')
           PY
+      - name: Prepare release notes from the changelog
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: python3 ci/release_notes.py "$VERSION" > release-candidate/notes.md
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ${{ steps.package.outputs.artifact_name }}
@@ -156,7 +161,7 @@ jobs:
           name = f'ShiftBird-{version}.xpi'
           candidate = Path('candidate')
           package = candidate / name
-          if set(p.name for p in candidate.iterdir()) != {name, 'SHA256SUMS'}:
+          if set(p.name for p in candidate.iterdir()) != {name, 'SHA256SUMS', 'notes.md'}:
               raise SystemExit('Unexpected artifact contents')
           if hashlib.sha256(package.read_bytes()).hexdigest() != digest:
               raise SystemExit('Transferred XPI digest mismatch')
@@ -199,10 +204,9 @@ jobs:
             echo 'Tag already exists or could not be checked; refusing to overwrite any release.' >&2
             exit 1
           fi
-          printf 'Automated release of ShiftBird %s.\n\nSource: `%s`\n\nSHA-256: `%s`\n\nReproducible package build, package-level checks and all six required automated test suites passed for this exact source commit. GitHub publication is not an ATN approval or proof of manual acceptance.\n\n[Build run](%s/%s/actions/runs/%s)\n' "$VERSION" "$GITHUB_SHA" "$EXPECTED_SHA256" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" > release-notes.md
           gh release create "$tag" "candidate/ShiftBird-$VERSION.xpi" candidate/SHA256SUMS candidate/updates.json \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "ShiftBird $VERSION" --notes-file release-notes.md \
+            --title "ShiftBird $VERSION" --notes-file candidate/notes.md \
             --latest
           gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" > released.json
           gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" > released-ref.json
@@ -219,6 +223,8 @@ jobs:
               raise SystemExit('Published release could not be verified')
           if assets.get('updates.json', {}).get('digest') != 'sha256:' + hashlib.sha256(Path('candidate/updates.json').read_bytes()).hexdigest():
               raise SystemExit('Published update manifest differs')
+          if info['body'].strip() != Path('candidate/notes.md').read_text().strip():
+              raise SystemExit('Unexpected release notes')
           print(info['html_url'])
           PY
           gh release download "$tag" --repo "$GITHUB_REPOSITORY" -D verify

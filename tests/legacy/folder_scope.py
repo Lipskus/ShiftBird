@@ -1,4 +1,4 @@
-"""From the project directory run python tests/actions.py 162.0 with Thunderbird unpacked under 162.0/thunderbird/ and the XPI in dist/."""
+"""Run from the repository root with PYTHONPATH=tests python tests/legacy/folder_scope.py 162.0 smart."""
 from pathlib import Path
 from package_path import xpi
 import tempfile,sys,time,json,base64,socket,subprocess,os
@@ -6,12 +6,14 @@ from email.message import EmailMessage
 from email.policy import SMTP
 v=sys.argv[1]
 mode=sys.argv[2] if len(sys.argv)>2 else "smart"
-port=3191+20*int('light' in sys.argv)+["smart","classic","extended"].index(mode)*2+int("esr" in v)
+port=3212+20*int('light' in sys.argv)+["smart","classic","extended"].index(mode)*2+int("esr" in v)
 with tempfile.TemporaryDirectory(dir='.') as tmp:
  root=Path(tmp).resolve()
  box=root/'Mail/Local Folders';box.mkdir(parents=True)
  prefs={'intl.locale.requested':'pl','marionette.port':port,'ui.systemUsesDarkTheme':1,'mail.rights.version':999,'mail.shell.checkDefaultClient':False,'mail.provider.enabled':False,'mail.accountmanager.accounts':'account1','mail.accountmanager.localfoldersserver':'server1','mail.accountmanager.defaultaccount':'account1','mail.account.account1.server':'server1','mail.server.server1.hostname':'Local Folders','mail.server.server1.userName':'nobody','mail.server.server1.type':'none','mail.server.server1.directory':str(box),'mail.server.server1.directory-rel':'[ProfD]Mail/Local Folders','mail.threadpane.listview':1,'mail.pane_config.dynamic':0,'mailnews.start_page.enabled':False,'datareporting.policy.dataSubmissionPolicyBypassNotification':True,'mail.biff.show_alert':False,'mailnews.default_view_flags':1,'mail.account.account1.identities':'id1','mail.identity.id1.useremail':'office@example.test','mail.identity.id1.fullName':'Biuro','mail.identity.id1.valid':True}
  prefs.update({'mail.server.server1.name':'North Pier Marina','mail.identity.id1.useremail':'office@example.test','mail.identity.id1.fullName':'Biuro Mariny','ui.systemUsesDarkTheme':int('light' not in sys.argv),'mail.threadpane.listview':0 if 'light' in sys.argv else 1})
+ other=root/'Mail/Coast';other.mkdir()
+ prefs.update({'mail.accountmanager.accounts':'account1,account2','mail.account.account2.server':'server2','mail.server.server2.name':'Coast','mail.server.server2.userName':'coast','mail.server.server2.hostname':'coast.example.test','mail.server.server2.type':'pop3','mail.server.server2.directory':str(other),'mail.server.server2.directory-rel':'[ProfD]Mail/Coast','mail.server.server2.check_new_mail':False,'mail.server.server2.login_at_startup':False})
  for entry in ['Bookings','Crew','Events','Invoices','Maintenance','Operations','Suppliers','Travel','Winter storage']:
   (box/entry).touch()
  for folder,children in [('Bookings',['Arrivals','Departures','Seasonal berths']),('Events',['Regattas','Training']),('Operations',['Dock plans','Safety'])]:
@@ -40,6 +42,10 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
    if i==6:m.replace_header('To','User <ALIPSKI@third.test>')
    if i==7:del m['Received'];m.replace_header('From','Biuro Mariny <office@example.test>');m.replace_header('To','Lena Bell <lena@example.test>')
    f.write(b'From - Mon Dec 14 12:00:00 2026\r\n'+m.as_bytes()+b'\r\n')
+ for filename,title,num in [(other/'Inbox','Marina meeting',41),(box/'Operations.sbd/Office','Budget meeting',42)]:
+  m=EmailMessage(policy=SMTP);m['From']='Andy <alipski@coast.test>';m['To']='Office <office@example.test>';m['Subject']=title
+  m['Date']='Mon, 14 Dec 2026 10:30:45 +0000';m['Message-ID']=f'<{num}@example.test>';m.set_content('Hello')
+  filename.write_bytes(b'From - Mon Dec 14 12:00:00 2026\r\n'+m.as_bytes()+b'\r\n')
  p=subprocess.Popen([v+'/thunderbird/thunderbird','-headless','-no-remote','-profile',str(root),'--marionette','--remote-allow-system-access'],env=dict(os.environ,MOZ_REMOTE_ALLOW_SYSTEM_ACCESS='1',MOZ_HEADLESS_WIDTH='1920',MOZ_HEADLESS_HEIGHT='1080'),stdout=open(v+'.log','w'),stderr=subprocess.STDOUT)
  try:
   for _ in range(80):
@@ -82,7 +88,52 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
   js('a.displayFolder("mailbox://nobody@Local%20Folders/Marina")');time.sleep(.8)
   js('a.sortController.sortThreaded()');time.sleep(.5)
   light='light' in sys.argv
-  exec(Path('steps104').read_text())
+  def probe(n,text=None,scope=None):
+   setup='const el=d.querySelector(".cbSearchBox .cbQuery"),scope=d.querySelector(".cbScope");'
+   if scope:js(setup+'scope.value='+json.dumps(scope)+';scope.dispatchEvent(new w.Event("change",{bubbles:true}))')
+   if text!=None:js(setup+'el.value='+json.dumps(text)+';el.dispatchEvent(new w.Event("input",{bubbles:true}))')
+   time.sleep(1)
+   result=js(setup+'return [el.value,scope.value,a.gViewWrapper.isSearch,a.gDBView.rowCount,Array.from({length:Math.min(6,a.gDBView.rowCount)},(_,i)=>a.gDBView.getMsgHdrAt(i).subject)]')
+   print(result[:4])
+   assert result[3]==n,result
+  assert js('return d.querySelectorAll(".cbSearchGroup button").length')==1
+  probe(3,'alipski','folder')
+  probe(4,scope='account')
+  probe(5,scope='all')
+  shot('all'+v)
+  assert js('return a.threadPaneHeader.folderCount.textContent.startsWith("5 ")')
+  probe(2,'coast.test')
+  probe(0,'nobodyxyz')
+  probe(5,'ALIPSKI')
+  probe(3,scope='folder')
+  probe(5,scope='all')
+  probe(16,'')
+  probe(5,'alipski')
+  js('d.querySelector(".cbQuery").dispatchEvent(new w.KeyboardEvent("keydown",{key:"Escape",bubbles:true,cancelable:true}))')
+  time.sleep(.7)
+  assert js('return !a.gViewWrapper.isSearch && a.gDBView.rowCount===16')
+  probe(5,'alipski')
+
+  js('const el=d.querySelector(".cbSearchBox .cbQuery");el.dispatchEvent(new w.KeyboardEvent("keydown",{key:"Enter",bubbles:true,cancelable:true}))')
+  time.sleep(2)
+  def result():
+   return js('''return [...Services.wm.getEnumerator(null)].map(x=>[x.location.href,...[...x.document.querySelectorAll("browser")].map(b=>[b.currentURI?.spec?.split("/").pop(),b.contentDocument?.querySelector(".rule input")?.value,b.contentDocument?.querySelector("#count")?.textContent,b.contentDocument?.querySelector("#status")?.textContent])])''')
+  assert "search.html" in str(result())
+  js('Services.wm.getMostRecentWindow("mail:3pane").focus(); for(const win of Services.wm.getEnumerator(null))if(win.location.href.includes("extensionPopup"))win.close()')
+  time.sleep(.6)
+  js('d.querySelector(".cbSearchBox [data-action=search]").click()')
+  time.sleep(1)
+  assert "search.html" in str(result())
+  js('Services.wm.getMostRecentWindow("mail:3pane").focus(); for(const win of Services.wm.getEnumerator(null))if(win.location.href.includes("extensionPopup"))win.close()')
+  time.sleep(.6)
+
+  js('w.dispatchEvent(new w.KeyboardEvent("keydown",{key:"F7",bubbles:true,cancelable:true}))')
+  time.sleep(1)
+  assert "search.html" in str(result())
+  js('Services.wm.getMostRecentWindow("mail:3pane").focus(); for(const win of Services.wm.getEnumerator(null))if(win.location.href.includes("extensionPopup"))win.close()')
+  time.sleep(.6)
+
+  print("PASS: live scope, reset, Enter, click, F7")
  finally:
   try:send('Marionette:Quit',flags=['eForceQuit']);p.wait(timeout=4)
   except:p.terminate();p.wait()

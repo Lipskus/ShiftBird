@@ -1,4 +1,4 @@
-"""From the project directory run python tests/actions.py 162.0 with Thunderbird unpacked under 162.0/thunderbird/ and the XPI in dist/."""
+"""Run from the repository root with PYTHONPATH=tests python tests/legacy/message_headers.py 162.0 smart."""
 from pathlib import Path
 from package_path import xpi
 import tempfile,sys,time,json,base64,socket,subprocess,os
@@ -6,7 +6,7 @@ from email.message import EmailMessage
 from email.policy import SMTP
 v=sys.argv[1]
 mode=sys.argv[2] if len(sys.argv)>2 else "smart"
-port=3201+20*int('light' in sys.argv)+["smart","classic","extended"].index(mode)*2+int("esr" in v)
+port=3191+20*int('light' in sys.argv)+["smart","classic","extended"].index(mode)*2+int("esr" in v)
 with tempfile.TemporaryDirectory(dir='.') as tmp:
  root=Path(tmp).resolve()
  box=root/'Mail/Local Folders';box.mkdir(parents=True)
@@ -82,7 +82,37 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
   js('a.displayFolder("mailbox://nobody@Local%20Folders/Marina")');time.sleep(.8)
   js('a.sortController.sortThreaded()');time.sleep(.5)
   light='light' in sys.argv
-  exec(Path('findsteps').read_text())
+  js('a.paneLayout.messagePaneSplitter.height=440;if(!a.gDBView.isContainerOpen(0))a.gDBView.toggleOpenState(0);a.threadTree.selectedIndex=2')
+  time.sleep(1)
+  def pair(name,run):
+   print(name,run('return [h.getBoundingClientRect().height,q(".cbDay").textContent,q(".cbDateInfo").textContent]'))
+   shot(name)
+   run('q(".cbDay").click()')
+   time.sleep(.2)
+   assert run('return q(".cbDateInfo").matches(":popover-open")')
+   shot(name+'-open')
+   assert run('q(".cbDateCopy").click();return q(".cbDateCopy span").textContent.includes("✓")')
+   run('q(".cbDateInfo").hidePopover()')
+  for layout in ['bottom','side','window']:
+   if layout=='side':
+    js('Services.prefs.setIntPref("mail.pane_config.dynamic",2)');time.sleep(.8)
+    js('a.paneLayout.messagePaneSplitter.width=780');time.sleep(.6)
+   for i,kind in [(2,'in'),(6,'out')]:
+    js('a.threadTree.selectedIndex='+str(i));time.sleep(.7)
+    if layout!='window':
+     pair(layout+kind,m)
+     continue
+    main=send("WebDriver:GetWindowHandle")["value"]
+    js('const {MailUtils}=ChromeUtils.importESModule("resource:///modules/MailUtils.sys.mjs");MailUtils.openMessageInNewWindow(a.gDBView.getMsgHdrAt('+str(i)+'),a.gViewWrapper)')
+    time.sleep(2)
+    def reader(code):return js('const R=Services.wm.getMostRecentWindow("mail:messageWindow"),D=R.document,m=D.getElementById("messageBrowser").contentDocument,q=k=>m.querySelector(k),h=q("#messageHeader");'+code)
+    for handle in send("WebDriver:GetWindowHandles"):
+     send("WebDriver:SwitchToWindow",handle=handle)
+     if js('return window.document.documentElement.getAttribute("windowtype")')=='mail:messageWindow':
+      reader('R.resizeTo(1440,660)');time.sleep(.6)
+      pair(layout+kind,reader);break
+    send("WebDriver:SwitchToWindow",handle=main)
+    reader('R.close()');time.sleep(.6)
  finally:
   try:send('Marionette:Quit',flags=['eForceQuit']);p.wait(timeout=4)
   except:p.terminate();p.wait()

@@ -16,7 +16,7 @@ Read a conversation, find an earlier message and draft a reply without losing yo
 
 ## Install or update
 
-From 1.3.4 Thunderbird checks the [stable update feed](https://github.com/Lipskus/ShiftBird/releases/latest/download/updates.json) according to your add-on settings. Install the latest XPI over 1.3.2 or earlier once. Thunderbird checks SHA-256 and compatibility. Only use trusted releases because this add-on has full access.
+From 1.3.3 Thunderbird checks the [stable update feed](https://github.com/Lipskus/ShiftBird/releases/latest/download/updates.json) according to your add-on settings. Install the latest XPI over 1.3.2 or earlier once. Thunderbird checks SHA-256 and compatibility. Only use trusted releases because this add-on has full access.
 
 **Before upgrading to 1.3.0**, close Thunderbird and back up your entire profile. ShiftBird encrypts saved notes, templates, search profiles and AI settings during migration. Earlier versions cannot read these records after migration.
 

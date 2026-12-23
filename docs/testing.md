@@ -88,17 +88,21 @@ The two dialog runs capture the rule list and rule editor. The signature test sw
 The browser checks use a synthetic folder for keyboard reordering. They verify focus and saved options with a stubbed column service. They do not measure screen reader behavior or replace testing in a real Windows profile.
 
 
+## Historical checks
+
+The optional scripts under `tests/legacy/` use disposable profiles. Run `PYTHONPATH=tests python tests/legacy/assistant_panel.py 162.0 smart` for the original assistant panel. For the current settings page use `tests/ai_restart.py`.
+
 ## 1.0.4 checks
 
-Run from the root with PYTHONPATH=tests and Thunderbird unpacked as described above. Run python native104.py 162.0 smart for the six header cases and python find104.py 153.9.0esr smart for address filtering. Both use a disposable profile with synthetic mail and write PNG screenshots to the working directory. Run BASELINE_XPI=/path/to/ShiftBird-1.0.3.xpi python tests/upgrade.py 162.0 to check retention of sample settings.
+Run from the root with PYTHONPATH=tests and Thunderbird unpacked as described above. Run python tests/legacy/message_headers.py 162.0 smart for the six header cases and python tests/legacy/address_filter.py 153.9.0esr smart for address filtering. Both use a disposable profile with synthetic mail and write PNG screenshots to the working directory. Run BASELINE_XPI=/path/to/ShiftBird-1.0.3.xpi python tests/upgrade.py 162.0 to check retention of sample settings.
 
 ## 1.0.5 checks
 
-Run PYTHONPATH=tests python native105.py 162.0 smart and repeat with 153.9.0esr. Two disposable accounts include an extra nested folder and matches across domains. The script checks scope switching, no results, clearing, Escape and the single search button. It opens and closes the search window separately via Enter, click and F7.
+Run PYTHONPATH=tests python tests/legacy/folder_scope.py 162.0 smart and repeat with 153.9.0esr. Two disposable accounts include an extra nested folder and matches across domains. The script checks scope switching, no results, clearing, Escape and the single search button. It opens and closes the search window separately via Enter, click and F7.
 
 ## 1.0.6 checks
 
-Run PYTHONPATH=tests python native106.py 162.0 smart and repeat with 153.9.0esr (Polish, Central European time). The fixture uses a current Received timestamp and historical sent dates.
+Run python tests/date_ui.py 162.0 smart and repeat with 153.9.0esr (Polish, Central European time). The fixture uses a current Received timestamp and historical sent dates.
 
 ## 1.0.7 checks
 
@@ -106,7 +110,7 @@ Set SECONDS_BASELINE to the path of the 1.0.6 XPI when running the 1.0.6 checks 
 
 ## 1.0.8 checks
 
-Run PYTHONPATH=tests python native106.py 162.0 smart and repeat with 153.9.0esr. The steps108 fixture checks native flag toggling, avatar alignment, narrow and avatar-free headers, resizing and conversation flags.
+Run python tests/date_ui.py 162.0 smart and repeat with 153.9.0esr. The date fixture checks native flag toggling, avatar alignment, narrow and avatar-free headers, resizing and conversation flags.
 
 ## 1.1.0 checks
 
@@ -114,7 +118,7 @@ Run `python build.py` and `node tests/ai.cjs` to check masking, token estimates,
 
 ## 1.1.1 checks
 
-Run `python tests/date_ui.py 162.0 smart` and repeat with 153.9.0esr on a Polish installation. The date popup must contain only the date title and three time rows. The fixture checks hit targets, second-free compact formatting, date details, a five-second interval, missing Received, focus after Escape, the star and the conversation cards. The old steps106 and steps108 entry points now run this regression suite.
+Run `python tests/date_ui.py 162.0 smart` and repeat with 153.9.0esr on a Polish installation. The date popup must contain only the date title and three time rows. The fixture checks hit targets, second-free compact formatting, date details, a five-second interval, missing Received, focus after Escape, the star and the conversation cards.
 
 Use `python tests/responsive.py` with Playwright and CHROMIUM set to the Chromium executable. The layout matrix includes all three AI settings tabs. Run `python tests/languages.py` for preview changes and empty prompt controls. Test data are synthetic.
 

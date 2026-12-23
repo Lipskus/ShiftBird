@@ -1,4 +1,4 @@
-"""From the project directory run PYTHONPATH=tests python native106.py 162.0 with Thunderbird unpacked under 162.0/thunderbird/ and the XPI in dist/."""
+"""Run from the repository root with PYTHONPATH=tests python tests/legacy/assistant_panel.py 162.0 smart."""
 from pathlib import Path
 from package_path import xpi
 import tempfile,sys,time,json,base64,socket,subprocess,os
@@ -110,7 +110,120 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
   js('a.displayFolder("mailbox://nobody@Local%20Folders/Marina")');time.sleep(.8)
   js('a.sortController.sortThreaded()');time.sleep(.5)
   light='light' in sys.argv
-  exec(Path('ai-test').read_text())
+  from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
+  import threading
+  calls=[]
+  answer='Emma requests confirmation of berth B12 and asks about gate access for a Friday arrival at 19:30.' if os.getenv('AI_EN') else 'Test odpowiedzi.'
+  class Test(BaseHTTPRequestHandler):
+   def do_GET(self):
+    calls.append(self.path);self.send_response(200);self.send_header("Content-Type","application/json");self.end_headers();self.wfile.write(b'{"data":[{"id":"demo"}]}')
+   def do_POST(self):
+    payload=json.loads(self.rfile.read(int(self.headers['content-length'])))
+    calls.append(payload)
+    self.send_response(200);self.send_header("Content-Type","text/event-stream");self.end_headers()
+    reply=answer
+    if "JSON array" in payload["messages"][0]["content"]:
+     reply='[]' if "no-items" in payload["messages"][1]["content"] else '[{"task":"Potwierdzić rezerwację","deadline":"unknown"}]'
+    for piece in [reply[:5],reply[5:]]:
+     self.wfile.write(('data: '+json.dumps({'choices':[{'delta':{'content':piece}}]})+'\n\n').encode())
+    self.wfile.write(b'data: [DONE]\n\n')
+  srv=ThreadingHTTPServer(('127.0.0.1',0),Test)
+  threading.Thread(target=srv.serve_forever,daemon=True).start()
+  js('a.paneLayout.messagePaneSplitter.height=440;if(!a.gDBView.isContainerOpen(0))a.gDBView.toggleOpenState(0);a.threadTree.selectedIndex=2')
+  time.sleep(1)
+  assert m('return !q("[data-action=ai]")')
+  js('const url=WebExtensionPolicy.getByID("{565b5f33-1ed0-4c2e-95d2-6235940dd277}").getURL("ai/settings.html");t.openTab("contentTab",{url, triggeringPrincipal:Services.scriptSecurityManager.getSystemPrincipal()})')
+  time.sleep(1)
+  def settings(code):
+   return js('const br=t.currentTabInfo.browser,pg=br.contentDocument,el=k=>pg.getElementById(k);'+code)
+  print(settings('return [br.currentURI.spec,!!pg,br.remoteType,el("url")?.value,typeof br.contentWindow.wrappedJSObject.browser]'))
+  def press(k):
+   settings('const u=br.contentWindow.windowUtils.setHandlingUserInput(true);try{el("'+k+'").click()}finally{u.destruct()}')
+
+  assert not settings('return el("reviewFirst").checked')
+  settings('el("enabled").checked=true;el("model").value="demo";el("url").value="http://127.0.0.1:'+str(srv.server_port)+'/v1"')
+  press('save');time.sleep(1)
+  print(settings('return [el("status").textContent,[...d.querySelectorAll("panel")].filter(x=>x.state==="open").map(x=>x.id)]'))
+  shot('permission'+v)
+  js('const p=d.getElementById("notification-popup");[...p.children].find(x=>x.id==="addon-webext-permissions-notification"&&!x.hidden&&x.button)?.button.click()')
+  time.sleep(2)
+  print(settings('return el("status").textContent'))
+  press('test');time.sleep(1);print(settings('return el("status").textContent'));assert calls==['/v1/models']
+  shot('ai-config'+v)
+  js('t.closeTab(t.currentTabInfo)');time.sleep(1.3)
+  print(m('return [!!q("[data-action=ai]"),w.document.querySelectorAll(".sbAI").length]'))
+  m('q("[data-action=ai]").click()')
+  time.sleep(.4)
+  def ui(code):
+   return js('const box=d.querySelector(".sbAI"),q=k=>box.querySelector(k);'+code)
+  print(ui('return [box.textContent.slice(0,120),box.getBoundingClientRect().width]'))
+  shot('ai-start'+v)
+  ui('q(".sbPreview").click()');time.sleep(.7)
+  print(ui('return [q(".sbStatus").textContent,q(".sbReview textarea")?.value.slice(0,64)]'))
+  assert ui('return !q(".sbReview").hidden&&q(".sbReview textarea").value.includes("messages")')
+  shot('ai-preview'+v)
+  ui('q(".sbPreview").click()')
+  assert ui('return q(".sbReview").hidden&&q(".sbReview textarea").value===""')
+  ui('q(".sbPreview").click()');time.sleep(.7)
+  expected=json.loads(ui('return q(".sbReview textarea").value'))
+  assert not any(isinstance(c,dict) for c in calls)
+  ui('q(".primary").click()');time.sleep(1)
+  print(ui('return [q(".sbStatus").textContent,q(".sbOutput")?.value]'))
+  assert ui('return q(".sbOutput").value')==answer
+  assert calls[-1]==expected
+  assert ui('return q(".sbBody textarea").isConnected&&!q(".sbResult").hidden&&q(".sbReview").hidden')
+  shot('ai-result'+v)
+  ui('q(".sbActions .sbRow").lastChild.click()');time.sleep(.4)
+  assert m('return q(".cbNoteEditor textarea").value')==answer
+  m('q("[data-action=cancelNote]").click()')
+  assert not any("Szczegóły.txt" in str(c) for c in calls)
+  m('q("[data-action=ai]").click()')
+  ui('box.querySelectorAll("select")[1].value="thread";q(".sbPreview").click()')
+  time.sleep(1)
+  print(ui('return q(".sbStatus").textContent'))
+  assert ui('return q(".sbReview textarea").value.includes("berth") || q(".sbReview textarea").value.includes("Dzień dobry")')
+  ui('const el=q(".sbBody textarea");el.value="brief";el.dispatchEvent(new Event("input",{bubbles:true}))')
+  assert ui('return q(".sbReview").hidden&&!q(".sbReview textarea").value')
+  ui('q(".sbHead button:last-child").click()')
+  assert len([c for c in calls if isinstance(c,dict)])==1
+  m('q("[data-action=ai]").click()')
+  assert ui('return /optional|opcjonalne/.test(q(".sbBody textarea").parentElement.textContent)')
+  ui('q("select").value="tasks";q(".sbGenerate").click()');time.sleep(1)
+  assert ui('return q(".sbOutput").value')=='• Potwierdzić rezerwację'
+  shot('ai-tasks'+v)
+  ui('q(".sbBody textarea").value="no-items";q(".sbGenerate").click()');time.sleep(1)
+  assert ui('return q(".sbResult").hidden && /Brak zadań|No pending tasks/.test(q(".sbStatus").textContent)')
+  ui('q(".sbHead button:last-child").click()')
+  m('q("[data-action=ai]").click()')
+  ui('box.querySelector("select").value="reply";q(".primary").click()');time.sleep(.7)
+  assert ui('return q(".sbOutput").value')==answer
+  ui('q(".sbActions .primary").click()');time.sleep(2)
+  assert 'emma.carter@example.test' in js('return Services.wm.getMostRecentWindow("msgcompose").document.getElementById("toAddrContainer").querySelector("mail-address-pill").fullAddress').__str__().lower()
+  print(js('return Services.wm.getMostRecentWindow("msgcompose")?.GetCurrentEditorElement().contentDocument.body.textContent.slice(0,42)'))
+  assert answer in js('return Services.wm.getMostRecentWindow("msgcompose")?.GetCurrentEditorElement().contentDocument.body.textContent')
+  js('Services.wm.getMostRecentWindow("msgcompose").close()')
+  time.sleep(.6)
+  js('a.threadTree.selectedIndex=-1;if(a.gDBView.isContainerOpen(0))a.gDBView.toggleOpenState(0);a.threadTree.selectedIndex=0')
+  time.sleep(1.3)
+  js('a.multiMessageBrowser.contentDocument.querySelector(".cbOpen [data-action=ai]").click()')
+  ui('q(".sbPreview").click()');time.sleep(1)
+  print(ui('return q(".sbStatus").textContent'))
+  shot('ai-thread'+v)
+  assert ui('return q(".sbStatus").textContent.endsWith("3")')
+  ui('q(".sbHead button:last-child").click()')
+  js('const {MailServices}=ChromeUtils.importESModule("resource:///modules/MailServices.sys.mjs");MailServices.compose.OpenComposeWindow(null,null,null,Ci.nsIMsgCompType.New,Ci.nsIMsgCompFormat.HTML,MailServices.accounts.getIdentity("id1"),null,null)')
+  time.sleep(2)
+  def editor(code):
+   return js('const c=Services.wm.getMostRecentWindow("msgcompose"),doc=c.document,frame=doc.getElementById("messageEditor"),body=frame.contentDocument.body,sig=body.querySelector(".moz-signature"),style=el=>frame.contentWindow.getComputedStyle(el);'+code)
+  editor('c.GetCurrentEditor().insertText("Wiadomość testowa");const range=body.ownerDocument.createRange();range.selectNodeContents(body.firstChild);const s=frame.contentWindow.getSelection();s.removeAllRanges();s.addRange(range);doc.querySelector("[data-action=ai]").click()')
+  time.sleep(.4)
+  print(editor('return doc.querySelector(".sbAI")?.textContent.slice(0,100)'))
+  editor('doc.querySelector(".sbAI .primary").click()');time.sleep(.8)
+  assert editor('return doc.querySelector(".sbAI .sbOutput").value')==answer
+  editor('doc.querySelector(".sbAI .sbActions .primary").click()');time.sleep(.4)
+  print(editor('return body.textContent.slice(0,90)'))
+  assert answer in editor('return body.textContent')
+  print('PASS',v)
  finally:
   try:send('Marionette:Quit',flags=['eForceQuit']);p.wait(timeout=4)
   except:p.terminate();p.wait()
