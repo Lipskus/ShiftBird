@@ -1,8 +1,8 @@
 # ShiftBird
 
-Development sources · 1.3.2 · [Compatibility checks](docs/testing.md#continuous-compatibility) · [Test coverage](docs/qa-acceptance.md) · [Architecture roadmap](docs/architecture-roadmap.md)
+Development sources · 1.3.3 · [Compatibility checks](docs/testing.md#continuous-compatibility) · [Test coverage](docs/qa-acceptance.md) · [Architecture roadmap](docs/architecture-roadmap.md)
 
-**[Latest GitHub release](https://github.com/Lipskus/ShiftBird/releases/latest)** · **[Download ShiftBird 1.3.0 for Thunderbird](https://github.com/Lipskus/ShiftBird/raw/main/downloads/ShiftBird-1.3.0.xpi)** · [SHA-256](downloads/SHA256SUMS) · [Polski](README.pl.md) · [Buy me a coffee](https://buycoffee.to/lipskus)
+**[Latest GitHub release](https://github.com/Lipskus/ShiftBird/releases/latest)** · **[Download the XPI from Assets](https://github.com/Lipskus/ShiftBird/releases/latest)** · [SHA-256](https://github.com/Lipskus/ShiftBird/releases/latest/download/SHA256SUMS) · [Polski](README.pl.md) · [Buy me a coffee](https://buycoffee.to/lipskus)
 
 Read a conversation, find an earlier message and draft a reply without losing your place in Thunderbird. ShiftBird adds compact table and card views, private notes, reusable templates, cross-account search and an optional AI assistant.
 
@@ -16,9 +16,11 @@ Read a conversation, find an earlier message and draft a reply without losing yo
 
 ## Install or update
 
+From 1.3.3 Thunderbird checks the [stable update feed](https://github.com/Lipskus/ShiftBird/releases/latest/download/updates.json) according to your add-on settings. Install the latest XPI over 1.3.2 or earlier once. Thunderbird checks SHA-256 and compatibility. Only use trusted releases because this add-on has full access.
+
 **Before upgrading to 1.3.0**, close Thunderbird and back up your entire profile. ShiftBird encrypts saved notes, templates, search profiles and AI settings during migration. Earlier versions cannot read these records after migration.
 
-1. Save your drafts and back up your profile. Download the [XPI](https://github.com/Lipskus/ShiftBird/raw/main/downloads/ShiftBird-1.3.0.xpi) and leave it packaged.
+1. Save your drafts and back up your profile. Download the [XPI](https://github.com/Lipskus/ShiftBird/releases/latest) and leave it packaged.
 2. Open **Add-ons and Themes** in Thunderbird. From the gear menu, choose **Install Add-on From File** and select the XPI.
 3. Review the [permissions](PRIVACY.md). Pick a reading layout in the setup assistant or adjust it later in ShiftBird settings.
 
@@ -63,7 +65,7 @@ AI starts **off**. Connect a local or remote OpenAI-compatible endpoint in [Shif
 
 ## Downloads and testing
 
-[Source archive](https://github.com/Lipskus/ShiftBird/raw/main/downloads/ShiftBird-1.3.0-source.zip) · [English screenshots](docs/images) · [Checksums](downloads/SHA256SUMS)
+[Source archive](https://github.com/Lipskus/ShiftBird/releases/latest) · [English screenshots](docs/images) · [Checksums](https://github.com/Lipskus/ShiftBird/releases/latest/download/SHA256SUMS)
 
 Tested on Linux with Thunderbird 153.9.0 ESR and 162.0. The screenshots use fictional mail and a simulated AI provider. Windows testing is pending.
 

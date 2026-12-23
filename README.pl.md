@@ -1,6 +1,6 @@
 # ShiftBird
 
-Kod w repozytorium · 1.3.2 · [Testy zgodności](docs/testing.md#continuous-compatibility) · [Zakres testów](docs/qa-acceptance.md) · [Plan ograniczenia Experiment API](docs/architecture-roadmap.md)
+Kod w repozytorium · 1.3.3 · [Testy zgodności](docs/testing.md#continuous-compatibility) · [Zakres testów](docs/qa-acceptance.md) · [Plan ograniczenia Experiment API](docs/architecture-roadmap.md)
 
 <p align="center">
   <a href="README.md">English</a> · <strong>Polski</strong> &nbsp; | &nbsp;
@@ -9,7 +9,7 @@ Kod w repozytorium · 1.3.2 · [Testy zgodności](docs/testing.md#continuous-com
 
 ShiftBird przywraca w Thunderbirdzie klasyczny układ poczty z gęstą listą wiadomości. Dopisz prywatną notatkę do maila, wstaw gotową odpowiedź i porównaj duplikaty kontaktów przed zapisaniem ich w książce adresowej.
 
-**[Najnowsze wydanie](https://github.com/Lipskus/ShiftBird/releases/latest)** · **[Pobierz ShiftBird 1.3.0](https://github.com/Lipskus/ShiftBird/raw/main/downloads/ShiftBird-1.3.0.xpi)** · [SHA-256](downloads/SHA256SUMS) · [Konfiguracja asystenta AI](docs/assistant.md) · Thunderbird 153–162
+**[Najnowsze wydanie](https://github.com/Lipskus/ShiftBird/releases/latest)** · **[Pobierz XPI z sekcji Assets](https://github.com/Lipskus/ShiftBird/releases/latest)** · [SHA-256](https://github.com/Lipskus/ShiftBird/releases/latest/download/SHA256SUMS) · [Konfiguracja asystenta AI](docs/assistant.md) · Thunderbird 153–162
 
 [![Lista wiadomości i podgląd dolny](docs/images/promo-bottom.png)](docs/images/promo-bottom.png)
 
@@ -95,16 +95,18 @@ Polski · English · Deutsch · Français · Español · Italiano · Português 
 
 ## Pliki i testy
 
-[Kod źródłowy](https://github.com/Lipskus/ShiftBird/raw/main/downloads/ShiftBird-1.3.0-source.zip) · [Zrzuty ekranu po angielsku](docs/images) · [Historia zmian](CHANGELOG.md)
+[Kod źródłowy](https://github.com/Lipskus/ShiftBird/releases/latest) · [Zrzuty ekranu po angielsku](docs/images) · [Historia zmian](CHANGELOG.md)
 
 Wersję 1.3.0 sprawdzono na Linuksie w Thunderbirdzie 153.9.0 ESR i 162.0. Testy na Windowsie pozostają do wykonania. Angielskie zrzuty pokazują fikcyjną korespondencję i odpowiedź symulatora API.
 
 ## Instalacja
 
+Od wersji 1.3.3 Thunderbird sprawdza [kanał stabilnych wydań](https://github.com/Lipskus/ShiftBird/releases/latest/download/updates.json) zgodnie z ustawieniami aktualizacji dodatków. Jeśli masz 1.3.2 lub starszą wersję, zainstaluj najnowszy XPI raz, bez usuwania dodatku. Thunderbird sprawdza sumę SHA-256 i zgodność wersji. Dodatek ma pełny dostęp, więc korzystaj tylko z zaufanych wydań.
+
 **Zmiana identyfikatora w 1.0.3** — Thunderbird traktuje `{565b5f33-1ed0-4c2e-95d2-6235940dd277}` jako osobny dodatek. Zrób kopię profilu i wyłącz wcześniejszą wersję przed instalacją. Ustawienia, szablony i notatki nie przeniosą się automatycznie. Zachowaj wyłączoną poprzednią wersję do czasu skopiowania potrzebnych danych.
 
 1. Sprawdź wersję programu w menu **Pomoc → O programie Thunderbird**. Zapisz szkice i wykonaj kopię profilu.
-2. Pobierz [ShiftBird-1.3.0.xpi](https://github.com/Lipskus/ShiftBird/raw/main/downloads/ShiftBird-1.3.0.xpi) i pozostaw go bez rozpakowywania.
+2. Pobierz [najnowszy plik XPI](https://github.com/Lipskus/ShiftBird/releases/latest) i pozostaw go bez rozpakowywania.
 3. Otwórz **Dodatki i motywy → Rozszerzenia → ⚙ → Zainstaluj dodatek z pliku…** i wskaż pobrany plik.
 4. Przejrzyj [uprawnienia](PRIVACY.md) i potwierdź instalację. W ustawieniach ShiftBird wybierz układ i przyciski paska narzędzi.
 

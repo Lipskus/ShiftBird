@@ -1,5 +1,9 @@
 # Changes
 
+## 1.3.3
+
+- Enable native Thunderbird updates from stable GitHub Releases with SHA-256 and compatibility bounds. Install this or a later XPI once over an older version.
+
 ## 1.3.2
 
 - Remember the AND/OR choice when reopening the advanced finder, without silently overwriting a saved profile.

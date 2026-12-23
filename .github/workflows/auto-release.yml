@@ -163,6 +163,15 @@ jobs:
               manifest = json.loads(archive.read('manifest.json'))
               if (manifest['name'], manifest['version'], manifest['browser_specific_settings']['gecko']['id']) != ('ShiftBird', version, '{565b5f33-1ed0-4c2e-95d2-6235940dd277}'):
                   raise SystemExit('Unexpected add-on identity')
+          gecko = manifest['browser_specific_settings']['gecko']
+          base = 'https://github.com/Lipskus/ShiftBird/releases'
+          if gecko.get('update_url') != base + '/latest/download/updates.json':
+              raise SystemExit('Unexpected update channel')
+          bounds = {k: gecko[k] for k in ('strict_min_version', 'strict_max_version')}
+          entry = dict(version=version, update_link=f'{base}/download/v{version}/{name}',
+                       update_hash='sha256:' + digest, applications={'gecko': bounds})
+          feed = {'addons': {gecko['id']: {'updates': [entry]}}}
+          (candidate / 'updates.json').write_text(json.dumps(feed, indent=2) + '\n')
           print(f'Verified {name}: {digest}')
           PY
       - name: Publish standard release after all required tests without overwriting existing tags
@@ -172,6 +181,10 @@ jobs:
         run: |
           set -euo pipefail
           tag="v$VERSION"
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          [[ "$latest" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$(printf '%s\n' "$tag" "$latest" | sort -V | tail -1)" == "$tag" && "$tag" != "$latest" ]]
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
           remote="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
           status=0
           git ls-remote --exit-code "$remote" "refs/tags/$tag" || status=$?
@@ -180,7 +193,7 @@ jobs:
             exit 1
           fi
           printf 'Automated release of ShiftBird %s.\n\nSource: `%s`\n\nSHA-256: `%s`\n\nReproducible package build, package-level checks and all six required automated test suites passed for this exact source commit. GitHub publication is not an ATN approval or proof of manual acceptance.\n\n[Build run](%s/%s/actions/runs/%s)\n' "$VERSION" "$GITHUB_SHA" "$EXPECTED_SHA256" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" > release-notes.md
-          gh release create "$tag" "candidate/ShiftBird-$VERSION.xpi" candidate/SHA256SUMS \
+          gh release create "$tag" "candidate/ShiftBird-$VERSION.xpi" candidate/SHA256SUMS candidate/updates.json \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "ShiftBird $VERSION" --notes-file release-notes.md \
             --latest
@@ -197,8 +210,14 @@ jobs:
           checksum_digest = 'sha256:' + hashlib.sha256(Path('candidate/SHA256SUMS').read_bytes()).hexdigest()
           if info['prerelease'] or info['draft'] or info['target_commitish'] != os.environ['GITHUB_SHA'] or ref['object']['sha'] != os.environ['GITHUB_SHA'] or assets.get(name, {}).get('digest') != expected or assets.get('SHA256SUMS', {}).get('digest') != checksum_digest:
               raise SystemExit('Published release could not be verified')
+          if assets.get('updates.json', {}).get('digest') != 'sha256:' + hashlib.sha256(Path('candidate/updates.json').read_bytes()).hexdigest():
+              raise SystemExit('Published update manifest differs')
           print(info['html_url'])
           PY
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" -D verify
+          cmp candidate/updates.json verify/updates.json
+          cmp candidate/SHA256SUMS verify/SHA256SUMS
+          (cd verify && sha256sum -c SHA256SUMS)
       - name: Dry-run summary
         if: needs.build.outputs.publish != 'true'
         run: echo "Version $VERSION verified. No change of version or publication request; no release created." >> "$GITHUB_STEP_SUMMARY"

@@ -2,6 +2,8 @@
 
 ShiftBird uses the Thunderbird profile and the accounts configured in it. The reviewed source contains no analytics client or dedicated ShiftBird cloud backend. Thunderbird can contact configured mail and address book servers during ordinary operations. A donation link and user-approved web links can open external sites.
 
+From 1.3.3 Thunderbird checks GitHub Releases for ShiftBird updates according to your add-on preferences. GitHub receives normal HTTPS requests for the update manifest and package. The static URL contains no message or account data.
+
 | Manifest permission | Use |
 | --- | --- |
 | accountsRead | List accounts, identities and folders for search and templates. |

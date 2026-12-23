@@ -3,7 +3,7 @@
   "content_security_policy": "script-src 'self'; object-src 'none'; connect-src https: http://127.0.0.1:* http://localhost:*; img-src 'self' data:; frame-src 'none'; base-uri 'none'; form-action 'none';",
   "name": "ShiftBird",
   "description": "Compact mail layout, advanced search, private notes, templates and contact tools for Thunderbird.",
-  "version": "1.3.2",
+  "version": "1.3.3",
   "icons": {
     "16": "shiftbird-16.png",
     "24": "shiftbird-24.png",
@@ -16,6 +16,7 @@
   "browser_specific_settings": {
     "gecko": {
       "id": "{565b5f33-1ed0-4c2e-95d2-6235940dd277}",
+      "update_url": "https://github.com/Lipskus/ShiftBird/releases/latest/download/updates.json",
       "strict_min_version": "153.0",
       "strict_max_version": "162.*"
     }
