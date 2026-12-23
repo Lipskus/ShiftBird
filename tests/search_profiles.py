@@ -33,64 +33,82 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
    m.set_content(['Czy w sobotę będzie wolne miejsce dla jachtu?','Proponuję miejsce B12 przy drugim pomoście.','Dzień dobry,\n\nproszę o rezerwację miejsca B12 od soboty do poniedziałku.\nCzy klucz do bramy możemy odebrać w biurze mariny?\n\nPozdrawiam serdecznie,\nAlicja Borowska'][i-1] if i<=3 else 'Dzień dobry, przesyłam szczegóły.',charset='utf-8')
    if i==3:m.add_attachment(b'Berth B12',maintype='text',subtype='plain',filename='Rezerwacja.txt')
    f.write(b'From - Mon Dec 14 12:00:00 2026\r\n'+m.as_bytes()+b'\r\n')
- p=subprocess.Popen([os.getenv('SB_BINARY',v+'/thunderbird/thunderbird'),*([] if os.getenv("SB_DESKTOP_UI")=="1" else ["-headless"]),'-no-remote','-profile',str(root),'--marionette','--remote-allow-system-access'],env=dict(os.environ,MOZ_REMOTE_ALLOW_SYSTEM_ACCESS='1',MOZ_HEADLESS_WIDTH='1920',MOZ_HEADLESS_HEIGHT='1080'),stdout=open(v+'.log','w'),stderr=subprocess.STDOUT)
- try:
-  s=connect_client(p,port)
-  def recv():
-   b=b''
-   while (x:=s.recv(1))!=b':':
-    if not x:raise EOFError
-    b+=x
-   n=int(b);b=b''
-   while len(b)<n:b+=s.recv(n-len(b))
-   return json.loads(b)
-  seq=0
-  def send(cmd,**a):
-   global seq
-   seq+=1;data=json.dumps([0,seq,cmd,a]).encode();s.sendall(str(len(data)).encode()+b':'+data);r=recv()
-   if r[2]:raise Exception(str(r[2])[:330])
-   return r[3]
-  print(recv());time.sleep(3)
-  send('WebDriver:NewSession',capabilities={'alwaysMatch':{}})
-  send('Marionette:SetContext',value='chrome')
-  def js(code):
-   return send('WebDriver:ExecuteScript',script='const w=Services.wm.getMostRecentWindow("mail:3pane"),d=w.document,t=d.getElementById("tabmail"),a=t.currentAbout3Pane;'+code,args=[],newSandbox=True,sandbox='system')['value']
-  verify_network(js)
-  def m(code):return js('const b=a.messageBrowser.contentWindow,m=b.document,h=m.querySelector("#messageHeader"),q=k=>m.querySelector(k);'+code)
-  import zipfile
-  pkg=root/'fixture.xpi'
-  with zipfile.ZipFile(xpi) as z,zipfile.ZipFile(pkg,'w') as dst:
-   for name in z.namelist():
-    data=z.read(name)
-    if name=="search.html":data=data.replace(b'</body>',b'<script defer src="driver.js"></script></body>')
-    dst.writestr(name,data)
-   dst.writestr("driver.js",Path("tests/accounts_driver.js" if multi else "tests/search_driver.js").read_bytes())
-  addon=send("Addon:Install",path=str(pkg),temporary=True)["value"]
-  time.sleep(2)
-  js('t.switchToTab(t.tabInfo[0])');time.sleep(.6)
-  js('a.displayFolder("mailbox://nobody@Local%20Folders/Marina")');time.sleep(1)
-  def f7():
-   js('w.dispatchEvent(new w.KeyboardEvent("keydown",{key:"F7",bubbles:true,cancelable:true}))')
-   time.sleep(.8)
-   for _ in range(75):
-    titles=js('return Array.from(Services.wm.getEnumerator(null),w=>w.document.title)')
-    if any("QA!" in t or "ERR " in t for t in titles):break
-    time.sleep(.15)
-   print(titles)
-   assert any("QA!PASS" in title for title in titles)
-  if multi:
-   for name in ("First","Second"):
-    js('const {MailServices}=ChromeUtils.importESModule("resource:///modules/MailServices.sys.mjs");const f=Array.from(MailServices.accounts.allServers).flatMap(s=>Array.from(s.rootFolder.subFolders)).find(x=>x.name==="'+name+'");if(!f)throw Error("missing folder");a.displayFolder(f.URI)')
+ restart='--restart' in sys.argv
+ assert not (restart and multi), 'Restart scenario uses the local search fixture'
+ for launch in range(2 if restart else 1):
+  print('Search client launch',launch+1,flush=True)
+  s=None
+  p=subprocess.Popen([os.getenv('SB_BINARY',v+'/thunderbird/thunderbird'),*([] if os.getenv("SB_DESKTOP_UI")=="1" else ["-headless"]),'-no-remote','-profile',str(root),'--marionette','--remote-allow-system-access'],env=dict(os.environ,MOZ_REMOTE_ALLOW_SYSTEM_ACCESS='1',MOZ_HEADLESS_WIDTH='1920',MOZ_HEADLESS_HEIGHT='1080'),stdout=open(v+'.log','w' if launch==0 else 'a'),stderr=subprocess.STDOUT)
+  try:
+   s=connect_client(p,port)
+   def recv():
+    b=b''
+    while (x:=s.recv(1))!=b':':
+     if not x:raise EOFError
+     b+=x
+    n=int(b);b=b''
+    while len(b)<n:b+=s.recv(n-len(b))
+    return json.loads(b)
+   seq=0
+   def send(cmd,**a):
+    global seq
+    seq+=1;data=json.dumps([0,seq,cmd,a]).encode();s.sendall(str(len(data)).encode()+b':'+data);r=recv()
+    if r[2]:raise Exception(str(r[2])[:330])
+    return r[3]
+   print(recv());time.sleep(3)
+   send('WebDriver:NewSession',capabilities={'alwaysMatch':{}})
+   send('Marionette:SetContext',value='chrome')
+   def js(code):
+    return send('WebDriver:ExecuteScript',script='const w=Services.wm.getMostRecentWindow("mail:3pane"),d=w.document,t=d.getElementById("tabmail"),a=t.currentAbout3Pane;'+code,args=[],newSandbox=True,sandbox='system')['value']
+   verify_network(js)
+   def m(code):return js('const b=a.messageBrowser.contentWindow,m=b.document,h=m.querySelector("#messageHeader"),q=k=>m.querySelector(k);'+code)
+   import zipfile
+   pkg=root/'fixture.xpi'
+   with zipfile.ZipFile(xpi) as z,zipfile.ZipFile(pkg,'w') as dst:
+    for name in z.namelist():
+     data=z.read(name)
+     if name=="search.html":data=data.replace(b'</body>',b'<script defer src="driver.js"></script></body>')
+     dst.writestr(name,data)
+    driver=Path("tests/accounts_driver.js" if multi else "tests/search_driver.js").read_bytes()
+    if restart and launch==1:driver=b"globalThis.__sbExpectExisting=true;\n"+driver
+    dst.writestr("driver.js",driver)
+   addon=send("Addon:Install",path=str(pkg),temporary=True)["value"]
+   time.sleep(2)
+   js('t.switchToTab(t.tabInfo[0])');time.sleep(.6)
+   js('a.displayFolder("mailbox://nobody@Local%20Folders/Marina")');time.sleep(1)
+   def f7():
+    js('w.dispatchEvent(new w.KeyboardEvent("keydown",{key:"F7",bubbles:true,cancelable:true}))')
     time.sleep(.8)
-    assert js("return a.gDBView.rowCount")==1
-   js("Services.io.offline=true")
-  f7()
-  if multi:js("Services.io.offline=false")
-  f7()
-  js('Array.from(Services.wm.getEnumerator(null)).find(v=>v.document.title.includes("QA!PASS")).close()')
-  time.sleep(1)
-  f7()
-  time.sleep(1)
- finally:
-  try:send('Marionette:Quit',flags=['eForceQuit']);p.wait(timeout=4)
-  except:p.terminate();p.wait()
+    for _ in range(160):
+     titles=js('return Array.from(Services.wm.getEnumerator(null),w=>w.document.title)')
+     if any("QA!" in t or "ERR " in t for t in titles):break
+     time.sleep(.15)
+    print(titles)
+    assert any("QA!PASS" in title for title in titles)
+   if multi:
+    for name in ("First","Second"):
+     js('const {MailServices}=ChromeUtils.importESModule("resource:///modules/MailServices.sys.mjs");const f=Array.from(MailServices.accounts.allServers).flatMap(s=>Array.from(s.rootFolder.subFolders)).find(x=>x.name==="'+name+'");if(!f)throw Error("missing folder");a.displayFolder(f.URI)')
+     time.sleep(.8)
+     assert js("return a.gDBView.rowCount")==1
+    js("Services.io.offline=true")
+   f7()
+   if multi:js("Services.io.offline=false")
+   f7()
+   js('Array.from(Services.wm.getEnumerator(null)).find(v=>v.document.title.includes("QA!PASS")).close()')
+   time.sleep(1)
+   f7()
+   time.sleep(1)
+   if restart:
+    js('Array.from(Services.wm.getEnumerator(null)).find(v=>v.document.title.includes("QA!PASS")).close()')
+  finally:
+   try:
+    send('Marionette:Quit',flags=['eAttemptQuit'] if restart else ['eForceQuit']);p.wait(timeout=12)
+   except (EOFError,ConnectionError):
+    # Marionette can disconnect before returning the Quit reply.
+    p.wait(timeout=12)
+    if restart:assert p.returncode==0
+   except Exception:
+    p.terminate();p.wait(timeout=10)
+    if restart:raise
+   finally:
+    if s is not None:s.close()

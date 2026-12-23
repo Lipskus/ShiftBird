@@ -1,6 +1,7 @@
 """Unique scenario keys also name logs and captures in Actions artifacts."""
 SUITES = {
-    "core": ["date_ui", "search_profiles", "perf", "drag", "ai_restart"],
+    "core": ["date_ui", "search_profiles --restart", "perf", "drag", "ai_restart"],
+    "reported": ["search_profiles --restart", "recipients"],
     "reading": ["smime", "recipients", "recipients --headers", "html_privacy",
                 "html_thread", "thread_subject", "signature", "signature --dialogs --light"],
     "layout": ["actions smart", "actions smart --light", "scale --peer", "scale --peer --dark"],

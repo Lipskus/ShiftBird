@@ -19,7 +19,13 @@ def scenario(test, version):
     start = time.monotonic()
     log = report / (test + ".log")
     with log.open("w") as out:
-        proc = subprocess.Popen([sys.executable, "-u", f"tests/{script}.py", version, *args],
+        command = [sys.executable, "-u", f"tests/{script}.py", version, *args]
+        env = dict(os.environ)
+        # A real, isolated X11 clipboard is required for the address copy assertions.
+        if script == "recipients" and not args:
+            command = ["xvfb-run", "-a", "-s", "-screen 0 1920x1080x24", *command]
+            env["SB_DESKTOP_UI"] = "1"
+        proc = subprocess.Popen(command, env=env,
                                 stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
         try:
             code = proc.wait(timeout=330 if test == "perf" else 180)
@@ -67,3 +73,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

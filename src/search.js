@@ -74,14 +74,17 @@ function read(){
   const pair=[r.firstChild.value,unary(op)?"":r.querySelector("input").value];
   return op==="contains"?pair:[...pair,op];
  }),
-  and:el("and").checked,ids:[...folders.keys()].filter(k=>folders.get(k).b.checked),
+  and:!el("or").checked,ids:[...folders.keys()].filter(k=>folders.get(k).b.checked),
   flags:flags.filter(k=>el(k).checked),period:el("period").value,from:el("from").value,to:el("to").value,sub:el("sub").checked};
+}
+function setJoin(and){
+ el(and?"and":"or").checked=true;
 }
 function load(q){
  el("conditions").replaceChildren();
  for(const [field,value,op] of q.conditions)addRule(field,value,op);
  if(!q.conditions.length)addRule();
- el("and").checked=q.and;el("or").checked=!q.and;el("sub").checked=q.sub;
+ setJoin(q.and!==false);el("sub").checked=q.sub;
  for(const k of flags)el(k).checked=q.flags.includes(k);
  for(const k of ["period","from","to"])el(k).value=q[k];
  el("range").hidden=q.period!=="custom";
@@ -90,8 +93,12 @@ function load(q){
 }
 let initial,baseline,active="",writing=false,remembering=Promise.resolve();
 function remember(){
- const index=active;
- remembering=remembering.then(()=>safeLocal.set({lastSearchProfile:index})).catch(error);
+ const index=active,and=read().and;
+ remembering=remembering.then(()=>safeLocal.set({lastSearchProfile:index,lastSearchJoin:and})).catch(error);
+}
+function restoreJoin(index,and){
+ // Keep the last join choice as a draft, without silently changing a saved profile.
+ if(index===active&&typeof and==="boolean"){setJoin(and);refreshProfile();}
 }
 function nameKey(title){return title.trim().normalize("NFC").toLowerCase();}
 function menu(){
@@ -108,7 +115,7 @@ function refreshProfile(){
  el("dirty").hidden=!dirty;
  el("update").disabled=writing||!active||!dirty;
  el("drop").disabled=el("restore").disabled=writing||!active;
- for(const id of ["clear","save","store","saved"])el(id).disabled=writing;
+ for(const id of ["clear","save","store","saved","and","or"])el(id).disabled=writing;
 }
 function clearResults(){
  if(run){const task=run;idle();abort(task.list);if(task.fast)api.classicBird.searchPage("stop").catch(()=>{});}
@@ -166,7 +173,7 @@ async function persist(action){
  writing=true;refreshProfile();
  try{
   await remembering;
-  await safeLocal.set({saved:next,lastSearchProfile:index});
+  await safeLocal.set({saved:next,lastSearchProfile:index,lastSearchJoin:action==="delete"?initial.and:q.and});
   saved=next;
   if(action==="delete")activate("",null,false);
   else{
@@ -203,6 +210,7 @@ function setupProfiles(){
  });
  document.addEventListener("change",e=>{
   if(e.target.matches("#criteria select,#criteria input,aside input"))modified();
+  if(e.target.name==="join"&&e.target.checked)remember();
  });
 }
 function mark(target,value){
@@ -419,11 +427,12 @@ async function init(){
  for(const a of await api.accounts.list(true))account(a);
  groupState();addRule();paint();
  initial=read();
- const data=await safeLocal.get(["saved","lastSearchProfile"]);
+ const data=await safeLocal.get(["saved","lastSearchProfile","lastSearchJoin"]);
  saved=data.saved||[];
  setupProfiles();
  const index=String(data.lastSearchProfile??"");
  activate(saved[index]?.q?index:"",null,false);
+ restoreJoin(index,data.lastSearchJoin);
  el("next").onclick=()=>{page++;paint();preview(page*PAGE);};
  el("prev").onclick=()=>{page--;paint();preview(page*PAGE);};
  el("show").onclick=()=>api.classicBird.show(rows[current].id).catch(error);
