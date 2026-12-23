@@ -57,7 +57,10 @@ jobs:
               if not re.fullmatch(r'[a-f0-9]{40}', before) or before == '0' * 40:
                   raise SystemExit('Cannot determine the previous version; publication refused')
               previous = json.loads(subprocess.check_output(['git', 'show', before + ':src/manifest.json'], text=True))['version']
-              publish = parsed > parse_version(previous)
+              # A failed version bump can be explicitly retried on a corrected main commit.
+              subject = subprocess.check_output(['git', 'log', '-1', '--format=%s'], text=True).strip()
+              retry = previous == version and subject.startswith(f'[retry-release v{version}] ')
+              publish = parsed > parse_version(previous) or retry
               print(f'Version {previous} -> {version}; automatic publication: {publish}')
           elif os.environ['GITHUB_EVENT_NAME'] == 'workflow_dispatch':
               publish = os.environ.get('REQUEST_PUBLISH', '').lower() == 'true'

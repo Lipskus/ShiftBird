@@ -1,6 +1,7 @@
 """Layout checks in two themes. The contacts table scrolls horizontally by design."""
 from pathlib import Path
 import os
+import json
 from playwright.sync_api import sync_playwright
 
 root = Path(__file__).resolve().parents[1] / 'src'
@@ -39,6 +40,11 @@ with sync_playwright() as pw:
             if view=='ai/settings':page.goto('about:blank')
             page.goto((root/"options.html").as_uri()+"#ai" if view=="ai/settings" else (root/((view if view!='welcome' else 'options')+'.html')).as_uri()+('#welcome' if view=='welcome' else ''))
             page.wait_for_timeout(50)
+            if reference and view in ("options","welcome","ai/settings"):
+                # Check real labels, then render both revisions with the candidate version.
+                label=page.locator("nav > small")
+                assert label.inner_text()==json.loads((root/"manifest.json").read_text())["version"]
+                label.evaluate("(node,v)=>node.textContent=v",json.loads(Path("src/manifest.json").read_text())["version"])
             for i in range({'options':9,'welcome':3,'contacts':2,'ai/settings':3}.get(view,1)):
                 if view=='ai/settings':
                     page.locator('#aiTabs button').nth(i).click()
