@@ -1,6 +1,6 @@
 # Changes
 
-## Unreleased
+## 1.3.2
 
 - Remember the AND/OR choice when reopening the advanced finder, without silently overwriting a saved profile.
 - Offer copy email and copy name and email commands on custom message and conversation address labels. Keep native Thunderbird address menus unchanged. Make a single To field actionable with left and right clicks.

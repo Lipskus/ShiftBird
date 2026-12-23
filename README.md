@@ -1,8 +1,8 @@
 # ShiftBird
 
-Development sources · 1.3.1 · [Compatibility checks](docs/testing.md#continuous-compatibility) · [Test coverage](docs/qa-acceptance.md) · [Architecture roadmap](docs/architecture-roadmap.md)
+Development sources · 1.3.2 · [Compatibility checks](docs/testing.md#continuous-compatibility) · [Test coverage](docs/qa-acceptance.md) · [Architecture roadmap](docs/architecture-roadmap.md)
 
-**[Download ShiftBird 1.3.0 for Thunderbird](https://github.com/Lipskus/ShiftBird/raw/main/downloads/ShiftBird-1.3.0.xpi)** · [SHA-256](downloads/SHA256SUMS) · [Polski](README.pl.md) · [Buy me a coffee](https://buycoffee.to/lipskus)
+**[Current pre-releases](https://github.com/Lipskus/ShiftBird/releases)** · **[Download ShiftBird 1.3.0 for Thunderbird](https://github.com/Lipskus/ShiftBird/raw/main/downloads/ShiftBird-1.3.0.xpi)** · [SHA-256](downloads/SHA256SUMS) · [Polski](README.pl.md) · [Buy me a coffee](https://buycoffee.to/lipskus)
 
 Read a conversation, find an earlier message and draft a reply without losing your place in Thunderbird. ShiftBird adds compact table and card views, private notes, reusable templates, cross-account search and an optional AI assistant.
 
