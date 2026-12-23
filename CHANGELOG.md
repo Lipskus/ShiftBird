@@ -1,5 +1,9 @@
 # Changes
 
+## 1.3.4
+
+- Test the public update channel on Thunderbird ESR and Stable after publication, including profile data after restart.
+
 ## 1.3.3
 
 - Enable native Thunderbird updates from stable GitHub Releases with SHA-256 and compatibility bounds. Install this or a later XPI once over an older version.

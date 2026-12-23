@@ -67,6 +67,11 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
   js('const {MailServices}=ChromeUtils.importESModule("resource:///modules/MailServices.sys.mjs");MailServices.compose.OpenComposeWindow(null,null,null,Ci.nsIMsgCompType.New,Ci.nsIMsgCompFormat.HTML,MailServices.accounts.getIdentity("id1"),null,null)')
   time.sleep(2)
   def dragjs(code):return js('const R=Services.wm.getMostRecentWindow("mail:messageWindow"),b=R.document.getElementById("messageBrowser").contentWindow,pick=b.document.querySelector(".cbPick"),c=Services.wm.getMostRecentWindow("msgcompose");'+code)
+  # On busy macOS runners the compose window may exist before its drop target.
+  for _ in range(100):
+   if dragjs('return !!pick?.draggable && !!c?.document.getElementById("attachmentBucket") && !!c?.envelopeDragObserver'):break
+   time.sleep(.2)
+  else:raise TimeoutError("Attachment drag source or compose drop target was not ready")
   print(dragjs('return [pick?.textContent,pick?.draggable,!!c,typeof b.setupDataTransfer]'))
   assert dragjs("return pick.draggable")
   assert dragjs("""const dt=new b.DataTransfer();

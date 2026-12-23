@@ -1,6 +1,6 @@
 # ShiftBird
 
-Development sources · 1.3.3 · [Compatibility checks](docs/testing.md#continuous-compatibility) · [Test coverage](docs/qa-acceptance.md) · [Architecture roadmap](docs/architecture-roadmap.md)
+Development sources · 1.3.4 · [Compatibility checks](docs/testing.md#continuous-compatibility) · [Test coverage](docs/qa-acceptance.md) · [Architecture roadmap](docs/architecture-roadmap.md)
 
 **[Latest GitHub release](https://github.com/Lipskus/ShiftBird/releases/latest)** · **[Download the XPI from Assets](https://github.com/Lipskus/ShiftBird/releases/latest)** · [SHA-256](https://github.com/Lipskus/ShiftBird/releases/latest/download/SHA256SUMS) · [Polski](README.pl.md) · [Buy me a coffee](https://buycoffee.to/lipskus)
 
@@ -16,7 +16,7 @@ Read a conversation, find an earlier message and draft a reply without losing yo
 
 ## Install or update
 
-From 1.3.3 Thunderbird checks the [stable update feed](https://github.com/Lipskus/ShiftBird/releases/latest/download/updates.json) according to your add-on settings. Install the latest XPI over 1.3.2 or earlier once. Thunderbird checks SHA-256 and compatibility. Only use trusted releases because this add-on has full access.
+From 1.3.4 Thunderbird checks the [stable update feed](https://github.com/Lipskus/ShiftBird/releases/latest/download/updates.json) according to your add-on settings. Install the latest XPI over 1.3.2 or earlier once. Thunderbird checks SHA-256 and compatibility. Only use trusted releases because this add-on has full access.
 
 **Before upgrading to 1.3.0**, close Thunderbird and back up your entire profile. ShiftBird encrypts saved notes, templates, search profiles and AI settings during migration. Earlier versions cannot read these records after migration.
 
