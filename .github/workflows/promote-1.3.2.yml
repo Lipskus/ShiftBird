@@ -1,0 +1,76 @@
+name: Promote verified ShiftBird 1.3.2
+on:
+  push:
+    branches: ['release-promote-1.3.2']
+    paths: ['.github/workflows/promote-1.3.2.yml']
+permissions:
+  contents: write
+jobs:
+  promote:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SOURCE_SHA: 5b27d199a52bcf20e8225be53d980685c2dc6148
+      EXPECTED_SHA256: 6f73483d75cb19b925d6d52f59c05178a1a631cb5854a6ebdbf976f86c422bfe
+      EXPECTED_SUMS_SHA256: dbd58b834912430e2b891f82c98c55d22a319b931fee310cdde1900fbbe52264
+    steps:
+      - name: Verify the previously published package and source
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/v1.3.2-pre.1" > original.json
+          gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v1.3.2-pre.1" > original-ref.json
+          gh release download v1.3.2-pre.1 --repo "$GITHUB_REPOSITORY" --pattern 'ShiftBird-1.3.2.xpi' --pattern 'SHA256SUMS' --dir candidate
+          python3 - <<'PY'
+          import hashlib, json, os, zipfile
+          from pathlib import Path
+          release = json.loads(Path('original.json').read_text())
+          ref = json.loads(Path('original-ref.json').read_text())
+          assert release['prerelease'] and not release['draft'] and ref['object']['sha'] == os.environ['SOURCE_SHA']
+          assets = {a['name']: a for a in release['assets']}
+          candidate = Path('candidate')
+          for name, expected in [('ShiftBird-1.3.2.xpi', os.environ['EXPECTED_SHA256']), ('SHA256SUMS', os.environ['EXPECTED_SUMS_SHA256'])]:
+              assert assets[name]['digest'] == 'sha256:' + expected
+              assert hashlib.sha256((candidate / name).read_bytes()).hexdigest() == expected
+          assert (candidate / 'SHA256SUMS').read_text() == os.environ['EXPECTED_SHA256'] + '  ShiftBird-1.3.2.xpi\n'
+          with zipfile.ZipFile(candidate / 'ShiftBird-1.3.2.xpi') as archive:
+              manifest = json.loads(archive.read('manifest.json'))
+              assert archive.testzip() is None
+              assert manifest['name'] == 'ShiftBird' and manifest['version'] == '1.3.2'
+              assert manifest['browser_specific_settings']['gecko']['id'] == '{565b5f33-1ed0-4c2e-95d2-6235940dd277}'
+          PY
+      - name: Publish normal release without replacing the earlier pre-release
+        run: |
+          set -euo pipefail
+          status=0
+          git ls-remote --exit-code "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" refs/tags/v1.3.2 || status=$?
+          [[ "$status" == 2 ]] || { echo 'Stable tag exists or cannot be checked'; exit 1; }
+          cat > release-notes.md <<'EOF'
+          # ShiftBird 1.3.2
+
+          - Remember the AND/OR choice when reopening the advanced finder without overwriting a saved search profile.
+          - Add copy email and copy name and email commands on custom address labels; make a single To field actionable. Native Thunderbird menus stay unchanged.
+
+          Published as a standard GitHub release at the maintainer's request, using the exact already-built XPI from `v1.3.2-pre.1`; no rebuild or modification.
+
+          Automated checks: reproducible package build, package tests, Extended regression, Data and delivery, Desktop clients, Native scale and endurance, and Thunderbird compatibility passed. [Visual regression](https://github.com/Lipskus/ShiftBird/actions/runs/51394398781) reported screenshot differences and did not pass; full visual acceptance and manual store review are not established. This does not change Thunderbird/ATN eligibility.
+
+          Source: `5b27d199a52bcf20e8225be53d980685c2dc6148`
+
+          SHA-256: `6f73483d75cb19b925d6d52f59c05178a1a631cb5854a6ebdbf976f86c422bfe`
+          EOF
+          gh release create v1.3.2 candidate/ShiftBird-1.3.2.xpi candidate/SHA256SUMS --repo "$GITHUB_REPOSITORY" --target "$SOURCE_SHA" --title 'ShiftBird 1.3.2' --notes-file release-notes.md --latest
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/v1.3.2" > stable.json
+          gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v1.3.2" > stable-ref.json
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          release = json.loads(Path('stable.json').read_text())
+          ref = json.loads(Path('stable-ref.json').read_text())
+          assets = {a['name']: a for a in release['assets']}
+          assert not release['prerelease'] and not release['draft']
+          assert ref['object']['sha'] == os.environ['SOURCE_SHA']
+          assert assets['ShiftBird-1.3.2.xpi']['digest'] == 'sha256:' + os.environ['EXPECTED_SHA256']
+          assert assets['SHA256SUMS']['digest'] == 'sha256:' + os.environ['EXPECTED_SUMS_SHA256']
+          print(release['html_url'])
+          PY
