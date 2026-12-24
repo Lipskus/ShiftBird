@@ -1,5 +1,10 @@
 # Changes
 
+## 1.3.6
+
+- In the side reading pane, expanded Reply-To, Cc and Bcc addresses now stay together above the action buttons in both cards and table view.
+- Restored the Note button’s border and background in light and dark themes, including when the pointer is away.
+
 ## 1.3.5
 
 - Choose a modern or compact message header with round avatars and right-aligned dates.

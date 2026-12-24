@@ -1,6 +1,6 @@
 # ShiftBird
 
-Development sources · 1.3.5 · [Compatibility checks](docs/testing.md#continuous-compatibility) · [Test coverage](docs/qa-acceptance.md) · [Architecture roadmap](docs/architecture-roadmap.md)
+Development sources · 1.3.6 · [Compatibility checks](docs/testing.md#continuous-compatibility) · [Test coverage](docs/qa-acceptance.md) · [Architecture roadmap](docs/architecture-roadmap.md)
 
 **[Latest GitHub release](https://github.com/Lipskus/ShiftBird/releases/latest)** · **[Download the XPI from Assets](https://github.com/Lipskus/ShiftBird/releases/latest)** · [SHA-256](https://github.com/Lipskus/ShiftBird/releases/latest/download/SHA256SUMS) · [Polski](README.pl.md) · [Buy me a coffee](https://buycoffee.to/lipskus)
 

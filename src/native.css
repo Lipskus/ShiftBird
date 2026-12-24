@@ -1001,7 +1001,6 @@ button.cbSingle{border:0;padding:0;background:transparent;color:inherit;font:inh
  & #expandedfromBox .recipient-multi-line-name{font-weight:600!important}
  & .cbMeta>.cbAddressBrief{margin-inline-start:0!important}
  & .cbTimeline{justify-content:flex-end!important;text-align:end}
- & #header-view-toolbar>.cbHeaderAction:not(:hover,:active){border-color:transparent!important;background-color:transparent!important}
  &[cb-style=dense]{row-gap:1px!important;padding-block:6px!important;--cb-photo-top:8px;--cb-photo-size:30px}
  &[cb-style=dense] #expandedsubjectBox{font-size:14px!important}
  &[cb-style=dense] #header-view-toolbar{gap:2px!important}

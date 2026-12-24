@@ -19,6 +19,14 @@
 /* Auto-place the action bar after all native and custom metadata.
    Expanded recipient rules in header-layout otherwise pin both rows. */
 #messageHeader[cb-reader][cb-modern][cb-side] {
+ /* A missing Cc or Bcc leaves an empty numbered row. Let the optional
+    rows flow in sequence so the action bar cannot fill that gap. */
+ &[cb-show-addresses] {
+  & :is(#expandedccRow,#expandedbccRow,#expandedreply-toRow){grid-row:auto!important}
+  & #expandedccRow{order:-3}
+  & #expandedbccRow{order:-2}
+  & #expandedreply-toRow{order:-1}
+ }
  &[cb-show-addresses] #header-view-toolbox,&[cb-show-addresses] .cbTimeline{grid-row:auto!important}
  & #expandedfromBox .header-recipient{display:inline-flex;min-inline-size:0;max-inline-size:100%}
  & #expandedfromBox .recipient-multi-line{min-inline-size:0}
