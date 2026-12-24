@@ -52,9 +52,10 @@ jobs:
       - name: Standard-only fixture (separate fresh profile, no legacy package)
         if: always() && steps.setup.outcome == 'success'
         run: |
+          set -euo pipefail
           v=$(jq -r .version report/build.json)
           bash ci/offline.sh python3 -u tests/search_profiles.py "$v" --workspace-fixture | tee report/workspace-fixture.log
-          grep -F 'QA!PASS W1_STANDARD_WORKSPACE' report/workspace-fixture.log
+          grep -Fx 'QA!PASS W1_STANDARD_WORKSPACE (8 headers, mailbox bytes unchanged)' report/workspace-fixture.log
       - name: Legacy regressions
         if: always() && steps.setup.outcome == 'success'
         run: bash ci/offline.sh python3 ci/run.py boundary
