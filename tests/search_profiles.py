@@ -66,22 +66,35 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
   verify_network(js)
   def m(code):return js('const b=a.messageBrowser.contentWindow,m=b.document,h=m.querySelector("#messageHeader"),q=k=>m.querySelector(k);'+code)
   if workspace:
+   js('t.switchToTab(t.tabInfo[0])')
    js('a.displayFolder("mailbox://nobody@Local%20Folders/ShiftBirdW1Synthetic")')
+   # Threaded views can collapse several messages into a single row.
+   # The native harness checks the folder count, not the visible row count.
    for _ in range(60):
-    if js('return a.gDBView?.rowCount')==8:break
+    count=js('return a.gFolder?.name==="ShiftBirdW1Synthetic"?a.gFolder.getTotalMessages(false):null')
+    if count==8:break
     time.sleep(.25)
-   assert js('return a.gDBView.rowCount')==8
+   print("W1 synthetic folder total",count)
+   assert count==8, "Synthetic mailbox not ready"
+   import hashlib
+   mailbox=box/folder_name
+   before=hashlib.sha256(mailbox.read_bytes()).hexdigest()
    sys.path.insert(0,str(Path("qa").resolve()))
    from workspace_fixture import build
    pkg=root/'w1-fixture.xpi'
    print("W1 fixture SHA256",build(pkg))
    addon=send("Addon:Install",path=str(pkg),temporary=True)["value"]
+   print("W1 temporary fixture installed")
    for _ in range(120):
     titles=js('return t.tabInfo.map(x=>[x.title,x.browser?.contentTitle]).flat()')
-    if any(isinstance(title,str) and ("QA!PASS W1_STANDARD_WORKSPACE" in title or "ERR W1_STANDARD_WORKSPACE" in title) for title in titles):break
+    observations=[title for title in titles if isinstance(title,str) and ("QA!PASS W1_STANDARD_WORKSPACE" in title or "ERR W1_STANDARD_WORKSPACE" in title)]
+    if observations:break
     time.sleep(.25)
-   assert any(isinstance(title,str) and "QA!PASS W1_STANDARD_WORKSPACE" in title for title in titles), "Standard workspace did not pass"
-   print("QA!PASS W1_STANDARD_WORKSPACE (8 headers)")
+   # Only print fixed fixture status markers; never mail contents or tab URLs.
+   print("W1 status",observations)
+   assert any("QA!PASS W1_STANDARD_WORKSPACE" in title for title in observations), "Standard workspace did not pass"
+   assert hashlib.sha256(mailbox.read_bytes()).hexdigest()==before, "Unexpected mailbox byte changes"
+   print("QA!PASS W1_STANDARD_WORKSPACE (8 headers, mailbox bytes unchanged)")
    sys.exit(0)
   import zipfile
   pkg=root/'fixture.xpi'
