@@ -12,17 +12,13 @@ jobs:
       fail-fast: false
       matrix:
         channel: [stable, esr]
-        revision: [released, candidate]
+        theme: [dark, light]
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
-          fetch-depth: 0
       - name: Build and verify client
         run: |
-          if [ "${{ matrix.revision }}" = released ]; then
-            git restore --source=2c88f149da511c24a46a6a6707358a60247a50c8 -- src
-          fi
           python3 ci/thunderbird.py resolve "${{ matrix.channel }}"
           python3 ci/thunderbird.py install
           python3 build.py
@@ -31,15 +27,15 @@ jobs:
       - name: Compare header geometry in Thunderbird
         run: |
           echo 'SUITES["headers"]=["recipients","recipients --headers"]' >> ci/suites.py
-          bash ci/offline.sh python3 ci/run.py headers
+          bash ci/offline.sh env SB_HEADER_THEME=${{ matrix.theme }} python3 ci/run.py headers
       - if: always()
         id: screen
         run: |
           python3 qa/artifacts.py report
-          grep '^HEADER ' report/recipients.log
+          grep -E '^(NOTE|HEADER) ' report/recipients.log
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always() && steps.screen.outcome == 'success'
         with:
-          name: header-${{ matrix.channel }}-${{ matrix.revision }}-${{ github.run_attempt }}
+          name: header-${{ matrix.channel }}-${{ matrix.theme }}-${{ github.run_attempt }}
           path: report/
           retention-days: 5

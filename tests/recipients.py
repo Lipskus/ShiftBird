@@ -11,6 +11,7 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
  root=Path(tmp).resolve()
  box=root/'Mail/Local Folders';box.mkdir(parents=True)
  prefs={'marionette.port':2851,'ui.systemUsesDarkTheme':1,'mail.rights.version':999,'mail.shell.checkDefaultClient':False,'mail.provider.enabled':False,'mail.accountmanager.accounts':'account1','mail.accountmanager.localfoldersserver':'server1','mail.accountmanager.defaultaccount':'account1','mail.account.account1.server':'server1','mail.server.server1.hostname':'Local Folders','mail.server.server1.userName':'nobody','mail.server.server1.type':'none','mail.server.server1.directory':str(box),'mail.server.server1.directory-rel':'[ProfD]Mail/Local Folders','mail.threadpane.listview':1,'mail.pane_config.dynamic':0,'mailnews.start_page.enabled':False,'datareporting.policy.dataSubmissionPolicyBypassNotification':True,'mail.biff.show_alert':False,'mailnews.default_view_flags':1,'mail.account.account1.identities':'id1','mail.identity.id1.useremail':'biuro@example.test','mail.identity.id1.fullName':'Biuro','mail.identity.id1.valid':True}
+ if os.getenv("SB_HEADER_THEME")=="light":prefs["ui.systemUsesDarkTheme"]=0
  if headers:optional_headers.configure(prefs)
  offline(prefs)
  (root/'user.js').write_text(''.join('user_pref('+json.dumps(k)+','+json.dumps(val)+');\n' for k,val in prefs.items()))
@@ -125,7 +126,17 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
   assert js('return t.tabInfo.length>1&&d.querySelector("#cbBar>.cbTabs").hidden')
   # Measure visible rows rather than inferring placement from the DOM order.
   misplaced=[]
+  def note_style(evaluate,case,selector="#header-view-toolbar"):
+   style=evaluate("""const note=q("""+json.dumps(selector+" [data-action=note]")+""");
+    if(!note||!note.getBoundingClientRect().width)return null;
+    const css=b.getComputedStyle(note);
+    return [css.borderTopStyle,parseFloat(css.borderTopWidth),css.borderTopColor,css.backgroundColor];""")
+   clear=("rgba(0, 0, 0, 0)","transparent")
+   if not style or style[0]=="none" or not style[1] or any(c in clear for c in style[2:]):
+    misplaced.append(("Note",case,style))
+   print("NOTE",case,style,flush=True)
   def geometry(evaluate,case,below):
+   note_style(evaluate,case)
    state=evaluate("""const rect=el=>el.getBoundingClientRect(),
     rows=["to","cc","bcc","reply-to"].map(key=>q("#expanded"+key+"Row"))
       .filter(el=>el&&rect(el).height).map(el=>[el.id,rect(el).top,rect(el).bottom]),
@@ -264,6 +275,7 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
   assert js('const root=a.multiMessageBrowser.contentDocument.querySelector(".cbOpen");return root.querySelector(".cbFirst").textContent.includes("biuro@example.test")&&!root.querySelector(".cbAddressList").textContent.includes("biuro@example.test")')
   thread_eval('q(".cbOpen [data-group=cc]").click()')
   def check_thread(case):
+   note_style(thread_eval,case,".cbOpen .cbLetterTools")
    state=thread_eval("""const rect=s=>q(".cbOpen "+s).getBoundingClientRect(),
     list=rect(".cbAddressList"),bar=rect(".cbLetterTools"),sender=rect(".cbSender");
     return [sender.bottom,list.top,list.bottom,bar.top,bar.bottom];""")
