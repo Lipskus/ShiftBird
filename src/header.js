@@ -308,14 +308,15 @@
    };
    function sync(){
     const to=id(d,"expandedtoRow"),focused=d.activeElement;
-    const target=!customRecipients()&&opened.has("to")&&to&&!to.hidden?to:meta;
+    const listed=customRecipients();
+    const target=!listed&&opened.has("to")&&to&&!to.hidden?to:meta;
     if(fold.parentNode!==target){
      if(target===meta)meta.prepend(fold);else target.append(fold);
      if(fold.contains(focused))focused.focus({preventScroll:true});
     }
-    h.toggleAttribute("cb-show-addresses",!customRecipients()&&opened.size>0);
-    const visible=customRecipients()?[]:[...opened];
-    if(!customRecipients()&&showReplyAddress(w.gMessage,groups,opened))visible.push("reply-to");
+    h.toggleAttribute("cb-show-addresses",!listed&&opened.size>0);
+    const visible=listed?[]:[...opened];
+    if(!listed&&showReplyAddress(w.gMessage,groups,opened))visible.push("reply-to");
     h.setAttribute("cb-groups",visible.join(" "));
    }
    const reset=()=>{
@@ -348,7 +349,9 @@
    w.gMessageListeners?.push(listener);
    state.listen(w,"MsgLoaded",update);
    state.unload.push(()=>{
-    reset();h.removeAttribute("cb-reader");
+    // Shutdown clears the live settings before releasing documents. Do not
+    // re-render recipients or move the fold back into a closing document.
+    for(const attr of ["cb-reader","cb-foldable","cb-groups","cb-show-addresses"])h.removeAttribute(attr);
     const i=w.gMessageListeners?.indexOf(listener);if(i>=0)w.gMessageListeners.splice(i,1);
     if(parent)parent.insertBefore(star,next?.parentNode===parent?next:null);
    });
