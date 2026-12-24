@@ -19,7 +19,7 @@ async function runDiagnostics(){
    clip:"Ucięta zawartość",overlap:"Nakładanie przycisków",duplicate:"Powielony przycisk",missing:"Brak paska"};
  button.disabled=true;out.textContent="…";
  try{
-  const result=JSON.parse(await api.classicBird.layout("diagnose"));
+  const result=JSON.parse(await legacyBridge.layout.run("diagnose"));
   out.replaceChildren();
   for(const area of new Set(result.map(row=>row[0]))){
    const issues=[...new Set(result.filter(row=>row[0]===area).flatMap(row=>row.slice(1)))];
@@ -56,7 +56,7 @@ function listSetup(){
 }
 let cols=[],uri="",dirty=false,dragCol;
 async function loadCols(){
- const raw=await api.classicBird.layout("columns");
+ const raw=await legacyBridge.layout.run("columns");
  const root=el("colList");if(!root)return;
  if(!raw?.startsWith("{")){root.textContent=t("Brak wyników.");return;}
  const data=JSON.parse(raw);
@@ -186,7 +186,7 @@ function filter(){
 }
 let folderContext;
 async function refreshFolder(){
- const context=await api.classicBird.layout("folder");
+ const context=await legacyBridge.layout.run("folder");
  if(folderContext!==undefined&&context!==folderContext)draft.group="keep";
  folderContext=context;
  const group=el("group");
@@ -388,20 +388,20 @@ el("save").onclick=async()=>{
   options.templateButtonVersion=1;options.headerChoiceVersion=3;
   const change=draft.layout!==activeLayout||(step===2&&profile!=="keep");
   if(change){
-   const result=await api.classicBird.layout(draft.layout);
+   const result=await legacyBridge.layout.run(draft.layout);
    if(result!==draft.layout)throw Error(t("Nie udało się zmienić układu."));
    activeLayout=result;options.nativeLayout=false;
   }
   if(draft.group!=="keep"&&step<0){
-   if(folderContext!==await api.classicBird.layout("folder")){
+   if(folderContext!==await legacyBridge.layout.run("folder")){
     await refreshFolder();
     throw Error(t("Bieżący folder")+" · "+t("Bez zmian"));
    }
-   const result=await api.classicBird.layout(draft.group);
+   const result=await legacyBridge.layout.run(draft.group);
    if(result!=="ok")throw Error(t("Bieżący folder")+" · "+t("Brak wyników."));
   }
   if(dirty&&step<0){
-   const result=await api.classicBird.layout("saveColumns",JSON.stringify({uri,cols}));
+   const result=await legacyBridge.layout.run("saveColumns",JSON.stringify({uri,cols}));
    if(result!=="ok")throw Error(t("Kolumny tabeli")+" · "+t("Bez zmian"));
    dirty=false;
   }
@@ -440,9 +440,9 @@ port.onMessage.addListener(({mode})=>{
 async function initializeOptions(){
  const o=await prefs();
  customizedHeader=await hasCustomHeader();
- activeLayout=await api.classicBird.layout("current");
- if(o.nativeList)o.classic=(await api.classicBird.layout("view"))==="table";
- if(o.nativeDensity)o.compact=(await api.classicBird.layout("density"))==="compact";
+ activeLayout=await legacyBridge.layout.run("current");
+ if(o.nativeList)o.classic=(await legacyBridge.layout.run("view"))==="table";
+ if(o.nativeDensity)o.compact=(await legacyBridge.layout.run("density"))==="compact";
  if(o.nativeDensity)o.density=o.compact?"compact":"standard";
  const order=[...new Set([...(o.order||o.buttons),...Object.keys(actions)])].filter(k=>Object.hasOwn(actions,k));
  draft={...o,order,layout:activeLayout,group:"keep"};base=structuredClone(draft);

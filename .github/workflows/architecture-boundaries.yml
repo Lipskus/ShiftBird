@@ -1,0 +1,69 @@
+name: ShiftBird W1 boundary and workspace checks
+on:
+  push:
+    branches: [roadmap/shiftbird-1.4]
+    paths: ['src/**', 'qa/**', 'tests/**', 'ci/**', '.github/workflows/architecture-boundaries.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - run: |
+          python3 build.py
+          sha256sum dist/*.xpi
+          python3 tests/policy.py
+          python3 qa/legacy_boundary.py
+          python3 qa/workspace_fixture.py
+          node --test qa/*.cjs tests/*.cjs
+          python3 qa/guard_test.py
+          python3 qa/readiness_test.py
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        channel: [stable, esr]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Identify unmodified compatibility range and client
+        id: setup
+        run: |
+          python3 build.py
+          python3 qa/legacy_boundary.py
+          python3 ci/thunderbird.py resolve "${{ matrix.channel }}"
+          python3 - <<'PY'
+          import json
+          v = int(json.load(open('report/build.json'))['version'].split('.')[0])
+          g = json.load(open('src/manifest.json'))['browser_specific_settings']['gecko']
+          assert int(g['strict_min_version'].split('.')[0]) <= v <= int(g['strict_max_version'].split('.')[0]), "Unsupported client; no override"
+          PY
+          python3 ci/thunderbird.py install
+          python3 ci/thunderbird.py prepare
+          cat report/build.json
+      - name: Legacy regressions
+        run: bash ci/offline.sh python3 ci/run.py boundary
+      - name: Standard-only fixture (separate fresh profile, no legacy package)
+        if: always() && steps.setup.outcome == 'success'
+        run: |
+          v=$(jq -r .version report/build.json)
+          bash ci/offline.sh python3 -u tests/search_profiles.py "$v" --workspace-fixture | tee report/workspace-fixture.log
+          grep -F 'QA!PASS W1_STANDARD_WORKSPACE' report/workspace-fixture.log
+      - name: Screen diagnostics
+        id: screen
+        if: always()
+        run: python3 qa/artifacts.py report
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always() && steps.screen.outcome == 'success'
+        with:
+          name: w1-boundary-${{ matrix.channel }}-${{ github.run_attempt }}
+          path: report/
+          retention-days: 30

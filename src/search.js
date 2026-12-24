@@ -111,7 +111,7 @@ function refreshProfile(){
  for(const id of ["clear","save","store","saved"])el(id).disabled=writing;
 }
 function clearResults(){
- if(run){const task=run;idle();abort(task.list);if(task.fast)api.classicBird.searchPage("stop").catch(()=>{});}
+ if(run){const task=run;idle();abort(task.list);if(task.fast)legacyBridge.search.page("stop").catch(()=>{});}
  rows=[];page=0;terms=[];resetPreview();paint();status("");
 }
 function modified(){
@@ -241,7 +241,7 @@ async function preview(index,focus=false){
   mark(el("body"),text.slice(0,80000)+(text.length>80000?" …":"")||tr("Otwórz wiadomość, aby zobaczyć zawartość.","Open the message to view its content."));
  }catch{if(seq===token)el("body").textContent=tr("Podgląd niedostępny. Otwórz w oknie.","Preview unavailable. Open in a window.");}
 }
-function openMessage(i){if(rows[i])api.classicBird.open(rows.map(h=>h.id),i).catch(error);}
+function openMessage(i){if(rows[i])legacyBridge.mail.open(rows.map(h=>h.id),i).catch(error);}
 function counters(){
  const count=Math.max(1,Math.ceil(rows.length/PAGE));
  el("count").textContent=tr("Wyniki","Results")+" ("+rows.length+")";
@@ -296,7 +296,7 @@ function abort(id){
 }
 function cancel(){
  if(!run)return;
- const task=run;idle();abort(task.list);if(task.fast)api.classicBird.searchPage("stop").catch(()=>{});
+ const task=run;idle();abort(task.list);if(task.fast)legacyBridge.search.page("stop").catch(()=>{});
  finishRows();status(tr("Wyszukiwanie zatrzymane","Search stopped"));
 }
 async function search(){
@@ -318,7 +318,7 @@ async function search(){
  try{
   // Stream only confirmed matches. For AND, store IDs until the final condition.
   const seen=new Set(),queries=q.conditions.length?q.conditions:[[]];
-  if(api.classicBird.searchPage&&!base.attachment){
+  if(legacyBridge.search.available()&&!base.attachment){
    const retry=new Set();
    task.fast=true;
    status(tr("Wyszukiwanie…","Searching…"));
@@ -326,7 +326,7 @@ async function search(){
     let request=JSON.stringify({ids:q.ids,conditions:q.conditions,and:q.and,unread:base.unread,flagged:base.flagged,from:+base.fromDate||-8640000000000000,to:+base.toDate||8640000000000000});
     let last=0;
     while(run===task){
-     const result=JSON.parse(await api.classicBird.searchPage(request));request="";
+     const result=JSON.parse(await legacyBridge.search.page(request));request="";
      if(run!==task)return;
      for(const id of result.retry)retry.add(id);
      for(const h of result.hits){
@@ -344,7 +344,7 @@ async function search(){
     base.folderId=[...retry];
    }catch{
     if(run!==task)return;
-    api.classicBird.searchPage("stop").catch(()=>{});
+    legacyBridge.search.page("stop").catch(()=>{});
    }finally{task.fast=false;}
   }
   let prior=null;
@@ -426,7 +426,7 @@ async function init(){
  activate(saved[index]?.q?index:"",null,false);
  el("next").onclick=()=>{page++;paint();preview(page*PAGE);};
  el("prev").onclick=()=>{page--;paint();preview(page*PAGE);};
- el("show").onclick=()=>api.classicBird.show(rows[current].id).catch(error);
+ el("show").onclick=()=>legacyBridge.mail.show(rows[current].id).catch(error);
  el("open").onclick=()=>openMessage(current);
  for(const b of document.querySelectorAll("[data-sort]"))b.onclick=()=>{
   const selected=rows[current];

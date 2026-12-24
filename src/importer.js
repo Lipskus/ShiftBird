@@ -189,7 +189,7 @@ async function undoImport(){
 window.onbeforeunload=e=>{if(busy){e.preventDefault();e.returnValue=""}};
 async function wizardAction(a,v){
  const w=wizard;if(busy)return;
- if(a==="original")return api.classicBird.nativeImport();
+ if(a==="original")return legacyBridge.contacts.import();
  if(a==="file")return filePick(".csv,.tsv,.txt,.xlsx,.vcf,.vcard,.ldif,.ldi",loadFile);
  if(a==="newbook")return form(tr("Nowa książka"),("<input required id=newName placeholder=\""+tr("Nazwa")+"\">"),async()=>{const name=el("newName").value.trim();if(!name)throw Error(tr("Wpisz nazwę"));w.target=await AB.create({name});w.list="";await reload();screenWizard()});
  if(a==="cancel"){if(w.step===4)return startWizard();wizard=null;await reload();draw();return}

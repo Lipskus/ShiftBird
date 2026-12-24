@@ -86,7 +86,7 @@ api.runtime.onMessage.addListener((m,s)=>{
 });
 async function aiRequest(a){
  const id=a.request;
- const send=data=>api.classicBird.aiResult(JSON.stringify({id,...data})).catch(()=>{});
+ const send=data=>legacyBridge.events.aiResult(JSON.stringify({id,...data})).catch(()=>{});
  if(a.op==="cancel"){jobs.get(id)?.ctrl.abort();jobs.delete(id);return;}
  const job=jobs.get(id)||{ctrl:new AbortController()};
  jobs.set(id,job);

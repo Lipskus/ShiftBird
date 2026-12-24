@@ -8,7 +8,7 @@ function setup(){
     classicBird:{aiResult:async msg=>events.push(JSON.parse(msg))}},
     allowed:true,safeLocal:{get:async()=>data},respond:()=>Response.json({choices:[{message:{content:"OK"}}]}),
     fetch:async(url,opt)=>{sent.push({url,opt});return ctx.respond()}};
-  vm.runInNewContext(code,ctx);
+  vm.runInNewContext(fs.readFileSync("src/common.js","utf8").split("// Only the privileged adapter")[0].replace("const api=browser;","")+code,ctx);
   const a={op:"prepare",request:4,body:"Plan private@example.test +48 500 123 456",url:data.assistant.url,action:"summary",language:"pl",tone:"neutral",length:"short"};
   return {ctx,data,sent,events,go:(opts={})=>ctx.aiRequest({...a,...opts})};
 }

@@ -1,0 +1,21 @@
+{
+  "ai/native.js": "a4d55c74926fb295f82206b4571909972ea86d77963011661589c2ed4ee0ec9d",
+  "attachments.js": "ef0a5eaf25db8c4c95d8e9fdea31233d8b31d86373095aa47bcfba5c86f8c817",
+  "header.js": "2aa25e68a24f2fb8d2fff381e753d992d4e59168c73983da55644b681c15f1cf",
+  "manifest.json": "45f6b93cd724eca45744b5dd988e2ddc70197275a14c98e07efb193a5cabfcce",
+  "native.css": "c42afdf6756bf3a6854a272722ee0b918481fb436fcf81b055bad99336c7f2cf",
+  "native.js": "58c180c8df5e93b7405776aaec86d62acc27242371fa4cc718d0e9ea7229a330",
+  "notes.js": "8150f1dd86313a4d15757fadf36101a02d22dd108853df69db8ca4c88c0d28e9",
+  "schema.json": "e9754308f7d588e9caa7379c12530c5280e75d6938af41e3be526ecbbca66d4b",
+  "search-match.js": "5b1b3950c568cde2076ed9dc3c419ad9cbef98eadf3f35ffb554566011b24cba",
+  "styles/assistant.css": "02d6934c74f6a55b1b37b6360e4ceec66f98d75defeb8b8e682db7cdd5d89b11",
+  "styles/header-bottom.css": "6a3b005d5098ca24b540f624a3be45e9fac80758dabd498ca9ed405b5780608e",
+  "styles/header-layout.css": "8bce70de9a1bebec0eb2cc48e87a26e08d620329e39c9ea88da0b27e03e2a548",
+  "styles/header-side.css": "43e57f7328a6fdf911ef0102026986c0ba7315cc352f16179be361f60eeeb88c",
+  "styles/header-time.css": "62bc5a52440002a8e9412fed2177815e5091ff23a0506180d0bb92cc18cd9897",
+  "styles/header-toolbar.css": "69c162354010f6d62f4ab75c946ca82ac09669970d325306ad0855410235d20c",
+  "styles/header-widgets.css": "e82468c01bdc5deccf54d486c61f9ccc12b5060e5d212b52728c4a5ad04f301b",
+  "styles/header-window.css": "5b3fcaef08b204924320da7bd70cdc820ebace08a15f2176cc2348e114bb6e24",
+  "thread.js": "3d86ca298bf560ecd9bd6612fa2a960934a2001ffc0bc8e042d5ffc60bf5728b",
+  "threadContent.js": "acd783337f2281276ded88cb51e75b9a1bd0aaef401b07a4d33b4a3c19c14934"
+}

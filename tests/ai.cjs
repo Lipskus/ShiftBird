@@ -2,7 +2,7 @@ const assert=require("node:assert/strict"),fs=require("fs"),vm=require("vm");
 const code=["core","service"].map(k=>fs.readFileSync("src/ai/"+k+".js","utf8")).join("\n");
 let fetch,listener;
 const ctx={AbortController,TextEncoder,TextDecoder,URL,clearTimeout,setTimeout,fetch:(...args)=>fetch(...args),api:{permissions:{contains:async()=>true},runtime:{onMessage:{addListener:fn=>listener=fn}}}};
-vm.runInNewContext(code+"\nthis.sb=SB",ctx);
+vm.runInNewContext(fs.readFileSync("src/common.js","utf8").split("// Only the privileged adapter")[0].replace("const api=browser;","")+code+"\nthis.sb=SB",ctx);
 const sb=ctx.sb;
 const c={...sb.defaults,model:"demo",timeout:1},a={action:"summary",language:"pl",tone:"neutral",length:"short",prompt:""};
 for(const url of ["http://10.1.1.1","http://localhost.evil.test","file:///etc","https://example.test?x=3","https://test:pw@example.test","https://example.test#key"])assert.throws(()=>sb.endpoint(url));

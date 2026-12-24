@@ -1,5 +1,60 @@
 "use strict";
 const api=browser;
+// Legacy-only feature boundaries. No fallback or implicit retry: callers must
+// continue to see the same results and failures from the existing Experiment.
+const legacyBridge=Object.freeze({
+ mail:Object.freeze({
+  open:(...args)=>api.classicBird.open(...args),
+  show:(...args)=>api.classicBird.show(...args)
+ }),
+ layout:Object.freeze({
+  run:(...args)=>api.classicBird.layout(...args),
+  customHeader:()=>api.classicBird?.layout?.("customHeader")
+ }),
+ contacts:Object.freeze({
+  open:()=>api.classicBird.nativeContacts(),
+  import:()=>api.classicBird.nativeImport()
+ }),
+ search:Object.freeze({
+  available:()=>Boolean(api.classicBird.searchPage),
+  page:(...args)=>api.classicBird.searchPage(...args)
+ }),
+ protectedStorage:Object.freeze({
+  protect:(...args)=>api.classicBird.protect(...args)
+ }),
+ events:Object.freeze({
+  listen:listener=>api.classicBird.onAction.addListener(listener),
+  configure:(...args)=>api.classicBird.configure(...args),
+  finishNote:(...args)=>api.classicBird.finishNote(...args),
+  finishReply:(...args)=>api.classicBird.finishReply(...args),
+  aiResult:(...args)=>api.classicBird.aiResult(...args)
+ })
+});
+// Check the event envelope before dispatch, without coercing payloads or
+// logging private text. Request lifetimes remain owned by the legacy handlers.
+function decodeLegacyAction(raw){
+ if(typeof raw!=="string")return null;
+ let a;
+ try{a=JSON.parse(raw);}catch{return null;}
+ if(!a||typeof a!=="object"||Array.isArray(a))return null;
+ const str=k=>typeof a[k]==="string";
+ const optional=(k,type)=>a[k]===undefined||typeof a[k]===type;
+ const integer=k=>Number.isSafeInteger(a[k]);
+ switch(a.kind){
+  case "ai":return integer("request")&&["prepare","generate","cancel"].includes(a.op)&&
+   ["url","body","subject","sender","custom","action","language","tone","length","prompt"].every(k=>optional(k,"string"))&&
+   ["preview","selection","thread"].every(k=>optional(k,"boolean"))&&
+   (a.ids===undefined||Array.isArray(a.ids)&&a.ids.every(Number.isSafeInteger))?a:null;
+  case "note":return str("key")&&str("value")?a:null;
+  case "layout":return ["bottom","right","window"].includes(a.mode)&&["bottom","right"].includes(a.lastSide)&&optional("remember","boolean")&&optional("explicit","boolean")?a:null;
+  case "reply":return integer("id")&&integer("request")&&["sender","all","attach"].includes(a.mode)?a:null;
+  case "usedTemplate":return (str("id")||integer("id"))?a:null;
+  case "settings":return optional("section","string")?a:null;
+  case "search":return optional("query","string")&&optional("scope","string")&&optional("focusOnly","boolean")?a:null;
+  case "aiSettings":case "manualColumns":case "templates":case "contacts":return a;
+  default:return null;
+ }
+}
 // Only the privileged adapter can use Thunderbird's profile encryption service.
 // Clear identifiers for notes may include sender and subject: hash before indexing.
 const safeLocal=(()=>{
@@ -15,7 +70,7 @@ const safeLocal=(()=>{
   for(const [k,v] of Object.entries(values)){
    if(!privateKey(k)){out[k]=v;continue;}
    const name=await index(k);
-   const sealed=await api.classicBird.protect(false,JSON.stringify([k,v]));
+   const sealed=await legacyBridge.protectedStorage.protect(false,JSON.stringify([k,v]));
    if(!sealed)throw Error("ShiftBird storage locked");
    out[name]={sbSealed:1,sealed};
   }
@@ -26,7 +81,7 @@ const safeLocal=(()=>{
   const data=await local.get(lookup),out={};
   for(const [name,v] of Object.entries(data)){
    if(!v?.sbSealed){out[name]=v;continue;}
-   const [key,value]=JSON.parse(await api.classicBird.protect(true,v.sealed));
+   const [key,value]=JSON.parse(await legacyBridge.protectedStorage.protect(true,v.sealed));
    if(await index(key)!==name)throw Error("ShiftBird storage mismatch");
    out[key]=value;
   }
@@ -86,7 +141,7 @@ const resolveLang=o=>{
 function translate(code,pl,en){
  return code==="pl"?pl:cbLanguages[code]?.[pl]??en??cbLanguages.en[pl]??pl;
 }
-const hasCustomHeader=async()=>await api.classicBird?.layout?.("customHeader")==="yes";
+const hasCustomHeader=async()=>await legacyBridge.layout.customHeader()==="yes";
 const prefs=async()=>{
  const {options:saved={},manualColumns=false,welcomeSeen=false,integrationVersion}=await safeLocal.get(["options","manualColumns","welcomeSeen","integrationVersion"]);
  const previous=!saved.integration&&!integrationVersion&&(welcomeSeen||Object.keys(saved).length);

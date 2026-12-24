@@ -56,8 +56,9 @@ api.runtime.onMessage.addListener((msg,sender)=>{
  if(msg.type==="templates")return panel("templates");
  if(msg.type==="initialQuery"){const value=initialQuery; initialQuery="";return Promise.resolve(value);}
 });
-api.classicBird.onAction.addListener(async raw=>{
- const a=JSON.parse(raw);
+legacyBridge.events.listen(async raw=>{
+ const a=decodeLegacyAction(raw);
+ if(!a)return;
  try{
   switch(a.kind){
    case "ai":await aiRequest(a);break;
@@ -70,7 +71,7 @@ api.classicBird.onAction.addListener(async raw=>{
      if(a.value)await safeLocal.set({[key]:a.value});
      else await safeLocal.remove(key);
      ok=true;
-    }finally{await api.classicBird.finishNote(a.key,ok);}
+    }finally{await legacyBridge.events.finishNote(a.key,ok);}
     break;
    }
    case "layout":{
@@ -94,7 +95,7 @@ api.classicBird.onAction.addListener(async raw=>{
     try{
      const tab=await api.compose.beginReply(a.id,a.mode==="all"?"replyToAll":"replyToSender");
      tabId=tab.id;
-    }finally{await api.classicBird.finishReply(a.request,tabId);}
+    }finally{await legacyBridge.events.finishReply(a.request,tabId);}
     break;
    }
   }
@@ -115,7 +116,7 @@ async function setup(first=false){
  }
  o.actionPlan=messageActions({...o,headBar:o.headBar&&o.replaceHeader});
  const c=await aiConfig();if(c.enabled)o.ai=c;
- await api.classicBird.configure(JSON.stringify(o));
+ await legacyBridge.events.configure(JSON.stringify(o));
 }
 api.storage.onChanged.addListener(ch=>{if(ch.options||ch.library||ch.assistant)started.then(()=>setup()).catch(()=>console.error("ShiftBird settings unavailable"));});
 // Do not infer first installation from missing preferences on update.
@@ -124,7 +125,7 @@ api.runtime.onInstalled.addListener(async details=>{
  if(details.reason==="update"&&!data.welcomeSeen&&!data.options){
   await started;
   const options={...defaults,...integrationPreset("legacy"),headerChoiceVersion:3,templateButtonVersion:1};
-  await api.classicBird.layout(data.layoutChoice?.mode||"bottom");
+  await legacyBridge.layout.run(data.layoutChoice?.mode||"bottom");
   await safeLocal.set({welcomeSeen:true,options});
   return;
  }

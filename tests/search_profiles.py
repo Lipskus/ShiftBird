@@ -6,6 +6,14 @@ from email.message import EmailMessage
 from email.policy import SMTP
 v=sys.argv[1]
 light='--light' in sys.argv
+workspace='--workspace-fixture' in sys.argv
+folder_name='ShiftBirdW1Synthetic' if workspace else 'Marina'
+if workspace:
+ # The standard-only fixture must not run against a real or online profile.
+ assert {line.split(':')[0].strip() for line in Path('/proc/net/dev').read_text().splitlines()[2:]}=={'lo'}
+ assert os.environ.get('HOST_NET_NS') and os.environ['HOST_NET_NS']!=os.readlink('/proc/self/ns/net')
+ assert not any(flag in sys.argv for flag in ('--accounts','--custom'))
+
 port=3161+int("esr" in v)+2*int("--custom" in sys.argv)
 with tempfile.TemporaryDirectory(dir='.') as tmp:
  root=Path(tmp).resolve()
@@ -18,7 +26,7 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
   mailboxes.configure(root,prefs)
  offline(prefs)
  (root/'user.js').write_text(''.join('user_pref('+json.dumps(k)+','+json.dumps(val)+');\n' for k,val in prefs.items()))
- with (box/'Marina').open('wb') as f:
+ with (box/folder_name).open('wb') as f:
   for i,name in enumerate(['Alicja Borowska','Adam Nowak','Alicja Borowska','Marek Kowalski','Julia Mazur','Adam Lis','Jan Nowak','Julia Mazur'],1):
    m=EmailMessage(policy=SMTP);m['From']=name+' <'+name.split()[0].lower()+'@example.test>';m['To']='Biuro Mariny <biuro@example.test>'
    if i==6:m["Reply-To"]="Biuro <adam@example.test>"
@@ -57,6 +65,24 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
    return send('WebDriver:ExecuteScript',script='const w=Services.wm.getMostRecentWindow("mail:3pane"),d=w.document,t=d.getElementById("tabmail"),a=t.currentAbout3Pane;'+code,args=[],newSandbox=True,sandbox='system')['value']
   verify_network(js)
   def m(code):return js('const b=a.messageBrowser.contentWindow,m=b.document,h=m.querySelector("#messageHeader"),q=k=>m.querySelector(k);'+code)
+  if workspace:
+   js('a.displayFolder("mailbox://nobody@Local%20Folders/ShiftBirdW1Synthetic")')
+   for _ in range(60):
+    if js('return a.gDBView?.rowCount')==8:break
+    time.sleep(.25)
+   assert js('return a.gDBView.rowCount')==8
+   sys.path.insert(0,str(Path("qa").resolve()))
+   from workspace_fixture import build
+   pkg=root/'w1-fixture.xpi'
+   print("W1 fixture SHA256",build(pkg))
+   addon=send("Addon:Install",path=str(pkg),temporary=True)["value"]
+   for _ in range(120):
+    titles=js('return t.tabInfo.map(x=>[x.title,x.browser?.contentTitle]).flat()')
+    if any(isinstance(title,str) and ("QA!PASS W1_STANDARD_WORKSPACE" in title or "ERR W1_STANDARD_WORKSPACE" in title) for title in titles):break
+    time.sleep(.25)
+   assert any(isinstance(title,str) and "QA!PASS W1_STANDARD_WORKSPACE" in title for title in titles), "Standard workspace did not pass"
+   print("QA!PASS W1_STANDARD_WORKSPACE (8 headers)")
+   sys.exit(0)
   import zipfile
   pkg=root/'fixture.xpi'
   with zipfile.ZipFile(xpi) as z,zipfile.ZipFile(pkg,'w') as dst:

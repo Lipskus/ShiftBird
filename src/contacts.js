@@ -79,8 +79,8 @@ async function handle(a,v){
  if(a==="sort"){direction=order===v?-direction:1;order=v;render();return}
  if(a==="prev"||a==="next"){page+=a==="prev"?-1:1;render();el("grid").scrollTop=0;return}
  if(a==="new"||a==="edit"&&c)return editContact(a==="edit"?c:null);
- if(a==="native")return api.classicBird.nativeContacts();
- if(a==="mail")return api.classicBird.open([Number(v)],0);
+ if(a==="native")return legacyBridge.contacts.open();
+ if(a==="mail")return legacyBridge.mail.open([Number(v)],0);
  if(a==="history"&&c)return messages(c.properties);
  if(a==="star"&&c){favorites=favorites.includes(c.id)?favorites.filter(x=>x!==c.id):[...favorites,c.id];await safeLocal.set({favoriteIDs:favorites});draw();return}
  if(a==="import")return startWizard();
