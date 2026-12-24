@@ -974,4 +974,42 @@ notification-message[value="remoteContent"],notification[value="remoteContent"]{
 
 /* A lone compact recipient has no group to expand: open its address menu. */
 button.cbSingle{border:0;padding:0;background:transparent;color:inherit;font:inherit;font-size:12px;cursor:pointer;text-align:start}
-button.cbSingle:hover .cbFirst,button.cbSingle:focus-visible .cbFirst{text-decoration:underline}
+
+/* Keep native and custom address targets on the same theme token. */
+#messageHeader[cb-style] .header-recipient:is(:hover,:focus-visible,:focus-within),
+:is(#messageHeader[cb-style],.cbConversation) :is(.cbMailAddress,.cbAddressFold,.cbMore):is(:hover,:focus-visible),
+:is(#messageHeader[cb-style],.cbConversation) :is(.cbAddressFold[aria-expanded=true] .cbAddressCount,.cbMore[aria-expanded=true]){
+ background:var(--cb-hi)!important;border-radius:4px!important;color:var(--cb-ink)!important;
+}
+#messageHeader[cb-style] .header-recipient:hover :is(.recipient-multi-line,.recipient-multi-line-name,.recipient-multi-line-address){background-color:transparent!important}
+:is(#messageHeader[cb-style],.cbConversation) .cbAddressFold{align-items:center!important;margin:0!important;cursor:pointer}
+:is(#messageHeader[cb-style],.cbConversation) .cbAddressCount{
+ background:color-mix(in srgb,var(--cb-ink) 9%,var(--cb-panel));align-self:center;line-height:16px;
+}
+:is(#messageHeader[cb-style],.cbConversation) .cbContactEmail{color:color-mix(in srgb,var(--cb-ink) 78%,var(--cb-panel))}
+.cbListed{max-height:7.5em;overflow:auto;scrollbar-width:thin;align-content:start;padding-block:2px}
+.cbRecipientGroup{display:flex;align-items:center;flex-wrap:wrap;min-width:0;max-width:100%;gap:2px 4px;font:12px/1.4 system-ui}
+.cbRecipientGroup button{
+ appearance:none;min-width:0;max-width:100%;margin:0;border:none;border-radius:4px;cursor:pointer;
+ font:inherit;white-space:normal;overflow-wrap:anywhere;text-align:start;box-sizing:border-box;padding:2px 5px;
+}
+.cbRecipientGroup .cbContact{background:transparent;color:var(--cb-ink)}
+.cbRecipientGroup .cbOwn{font-weight:700;box-shadow:inset 0 -2px var(--cb-blue)}
+.cbMore[aria-expanded=true]::after{transform:translateY(2px) rotate(225deg)}
+#messageHeader[cb-modern][cb-style]{
+ & #expandedfromBox .recipient-avatar{border-radius:50%!important}
+ & #expandedfromBox .recipient-multi-line-name{font-weight:600!important}
+ & .cbMeta>.cbAddressBrief{margin-inline-start:0!important}
+ & .cbTimeline{justify-content:flex-end!important;text-align:end}
+ & #header-view-toolbar>.cbHeaderAction:not(:hover,:active){border-color:transparent!important;background-color:transparent!important}
+ &[cb-style=dense]{row-gap:1px!important;padding-block:6px!important;--cb-photo-top:8px;--cb-photo-size:30px}
+ &[cb-style=dense] #expandedsubjectBox{font-size:14px!important}
+ &[cb-style=dense] #header-view-toolbar{gap:2px!important}
+}
+:root[cb-thread] .cbConversation{
+ & .cbInitials{border-radius:50%}
+ & .cbOpen .cbSender .cbTimes{justify-content:flex-end!important;text-align:end}
+ & .cbLetter:not(.cbOpen) .cbListed{display:none!important}
+ &[cb-style=dense] .cbSender{padding-block:4px;row-gap:2px}
+ &[cb-style=dense] .cbIdentity{line-height:1.25}
+}

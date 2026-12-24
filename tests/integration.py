@@ -80,6 +80,17 @@ if(location.search){
        if(!document.querySelector("#restoreNative"))return;
        clearInterval(timer);
        const mode=location.search.slice(1).split("&")[0];
+       if(mode.startsWith("addresses-")){
+        document.querySelector("#nav3").click();
+        const limit=mode.slice(10);
+        for(const [id,value] of [["recipientLimit",limit],["headerStyle",limit==="n6"?"dense":"modern"]]){
+         const input=document.getElementById(id);
+         input.value=value;
+         input.dispatchEvent(new Event("change",{bubbles:true}));
+        }
+        document.querySelector("#save").click();
+        return;
+       }
        if(mode==="diag"){
         runDiagnostics().then(()=>document.title="TEST "+document.querySelector("#diagnosis").innerText);
         return;
@@ -121,6 +132,26 @@ if(location.search){
    return result
   own='--custom' not in sys.argv
   assert check()==[True,True,False,True,False,True,True,1]
+  if own:
+   # Message 3 has two direct recipients, five copies and a distinct Reply-To.
+   for limit,style,cc in [("n6","dense",4),("all","modern",5)]:
+    select("addresses-"+limit)
+    probe="""const list=q(".cbAddressBrief"),head=q("#messageHeader");
+     const count=k=>list.querySelectorAll('[data-field="'+k+'"] .cbContact').length;
+     const date=q(".cbTimeline").getBoundingClientRect();
+     return [head.getAttribute("cb-style"),count("to"),count("cc"),
+       list.querySelector('[data-more="cc"]')?.textContent||"",
+       date.width>0&&date.right>head.getBoundingClientRect().right-40,
+       list.scrollWidth<=list.clientWidth+1];"""
+    for result in [m(probe),reader("const q=Q;"+probe)]:
+     assert result==[style,2,cc,"+1" if cc==4 else "",True,True],result
+    if cc==4:
+     assert m("""q('[data-more="cc"]').click();
+      const nodes=[...m.querySelectorAll('.cbAddressBrief :is([data-field="to"],[data-field="cc"]) .cbContact')];
+      return nodes.length===7&&new Set(nodes.map(n=>n.title)).size===7;""")
+     assert m("""q('[data-more="cc"]').click();return q('[data-more="cc"]').getAttribute("aria-expanded")==="false" """)
+   select("addresses-first")
+   assert m('return !!q(".cbAddressBrief [data-group=to]")&&!q(".cbListed")')
   js("""const bar=d.querySelector("#cbBar");
    for(let i=0;i<2;i++){
     const el=d.createElementNS("http://www.w3.org/1999/xhtml","button");

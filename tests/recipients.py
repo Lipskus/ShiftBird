@@ -163,6 +163,15 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
   assert m('return q(".cbTimeline").scrollWidth<=q(".cbTimeline").clientWidth+1&&q(".cbSent")&&!q(".cbSent").clientWidth&&!!q(".cbDay").clientWidth&&q(".cbReceived strong").textContent==="—"')
   js('a.paneLayout.messagePaneSplitter.width=780');time.sleep(.45)
   checkdate(True);shot('rone');assert m('return !!q(".cbSingle")&&!q("[data-group=to]")')
+  # Lock the real CSS state on both Thunderbird and ShiftBird targets.
+  assert m("""const sender=q("#expandedfromBox .header-recipient"),recipient=q(".cbSingle");
+   const hover=node=>{
+    b.InspectorUtils.addPseudoClassLock(node,":hover");
+    try{return b.getComputedStyle(node).backgroundColor}
+    finally{b.InspectorUtils.removePseudoClassLock(node,":hover")}
+   };
+   const color=hover(sender);
+   return color!=="rgba(0, 0, 0, 0)"&&color===hover(recipient)&&h.getAttribute("cb-style")==="modern";""")
   copy_menu(m,".cbSingle .cbFirst","biuro@example.test","Biuro Mariny <biuro@example.test>")
   copy_menu(m,".cbSingle .cbFirst","biuro@example.test","Biuro Mariny <biuro@example.test>",keyboard=True)
   copy_menu(m,".cbSingle .cbTo","biuro@example.test","Biuro Mariny <biuro@example.test>",left=True)

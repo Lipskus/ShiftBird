@@ -4,6 +4,7 @@
    const box=(cls,text)=>make(d,"div",cls,text);
    const btn=(k,label,fn,icon=false)=>button(d,k,label,fn,icon);
    const area=state.add(box("cbConversation"));
+   area.setAttribute("cb-style",o.headerStyle==="dense"?"dense":"modern");
    list.before(area);
    const syncSide=()=>area.toggleAttribute("cb-side",Services.prefs.getIntPref(panePref,0)===2);
    syncSide();
@@ -59,7 +60,7 @@
        let addresses=g.addresses;
        if(g.key==="to"){
         const first=addresses[0];
-        recipients.querySelector(".cbFirst").textContent=(opened.has("to")||recipients.querySelector(".cbSingle"))?addressText(first):first.name||first.email;
+        contactText(d,recipients.querySelector(".cbFirst"),first,opened.has("to")||recipients.querySelector(".cbSingle")?"both":"name");
         addresses=addresses.slice(1);
        }
        if((g.key==="reply-to"?showReplyAddress(h,groups,opened):opened.has(g.key))&&addresses.length){
@@ -74,7 +75,7 @@
       details.hidden=!details.childElementCount;
      }
      recipientButtons(recipients,groups,opened,refresh,h);
-     refresh();
+     if(!customRecipients())refresh();
     }
     showRecipients();
     const short=box("cbWhen");

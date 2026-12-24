@@ -96,9 +96,63 @@
     return !from.length||emails(from)!==emails(reply.addresses);
    }catch{return true;}
   }
+  function customRecipients(){
+   return (o.recipientLimit&&o.recipientLimit!=="first")||o.expandCc||o.markOwn||["email","name"].includes(o.addressFormat);
+  }
+  function contactText(d,node,person,format){
+   const {name,email}=person;
+   node.textContent=format==="email"?email||name:name||email;
+   if(format==="both"&&name&&email&&name!==email)node.append(make(d,"span","cbContactEmail"," "+email));
+   node.title=addressText(person);
+   return node;
+  }
+  function renderRecipientList(holder,groups,opened,hdr){
+   const d=holder.ownerDocument,own=new Set();
+   if(o.markOwn){
+    const {MailServices}=ChromeUtils.importESModule("resource:///modules/MailServices.sys.mjs");
+    for(const identity of MailServices.accounts.allIdentities)if(identity.email)own.add(identity.email.toLowerCase());
+   }
+   let remaining=o.recipientLimit==="all"?Infinity:Math.max(1,Math.min(50,parseInt(o.recipientLimit?.slice(1),10)||1));
+   const showReply=showReplyAddress(hdr,groups,new Set(["to","cc","bcc"]));
+   for(const {key,label,addresses} of groups){
+    if(key==="reply-to"&&!showReply)continue;
+    const count=key==="bcc"?0:key==="reply-to"||key==="cc"&&o.expandCc?addresses.length:Math.min(remaining,addresses.length);
+    // Opening a group must not shift the budget of the following group.
+    if(key==="to"||key==="cc")remaining=Math.max(0,remaining-count);
+    const visible=opened.has(key)?addresses.length:count;
+    const row=make(d,"div","cbRecipientGroup");
+    row.dataset.field=key;
+    if(visible)row.append(make(d,"span","cbTo",label));
+    for(const person of addresses.slice(0,visible)){
+     const item=contactText(d,make(d,"button","cbContact"),person,o.addressFormat||"both");
+     item.type="button";
+     if(own.has(person.email?.toLowerCase()))item.classList.add("cbOwn");
+     row.append(bindAddressMenu(item,person,item,true));
+    }
+    if(count<addresses.length){
+     const toggle=make(d,"button","cbAddressCount cbMore");
+     toggle.type="button";
+     toggle.dataset.more=key;
+     toggle.setAttribute("aria-expanded",String(opened.has(key)));
+     toggle.textContent=opened.has(key)?tr("Zwiń","Collapse"):(count?"+":label+" ")+(addresses.length-count);
+     toggle.setAttribute("aria-label",label+" · "+toggle.textContent);
+     toggle.onclick=e=>{
+      e.stopPropagation();
+      if(opened.has(key))opened.delete(key);else opened.add(key);
+      holder.replaceChildren();
+      renderRecipientList(holder,groups,opened,hdr);
+      holder.querySelector('[data-more="'+key+'"]').focus();
+     };
+     row.append(toggle);
+    }
+    holder.append(row);
+   }
+  }
   function recipientButtons(holder,groups,opened,change,hdr){
    const d=holder.ownerDocument;
    holder.replaceChildren();
+   holder.classList.toggle("cbListed",!!customRecipients());
+   if(customRecipients())return renderRecipientList(holder,groups,opened,hdr);
    for(const {key,label,addresses} of groups){
     if(key==="reply-to")continue;
     const first=addresses[0],n=addresses.length,to=key==="to";
@@ -108,7 +162,7 @@
      const plain=make(d,"button","cbAddressFold cbSingle");
      plain.type="button";plain.title=addressText(first);
      plain.setAttribute("aria-label",label+" · "+addressText(first));
-     plain.append(make(d,"span","cbTo",label),bindAddressMenu(make(d,"span","cbFirst",addressText(first)),first,plain,true));
+     plain.append(make(d,"span","cbTo",label),bindAddressMenu(contactText(d,make(d,"span","cbFirst"),first,"both"),first,plain,true));
      holder.append(plain);continue;
     }
     const caption=label+" · "+(to?addressText(first)+(n>1?" +"+(n-1):""):n);
@@ -233,6 +287,8 @@
     }catch{ /* Local MIME may be unavailable for an uncached message. */ }
    }));
    (o.headBar&&row?row:subject||h).append(view);
+   h.setAttribute("cb-style",o.headerStyle==="dense"?"dense":"modern");
+   state.unload.push(()=>h.removeAttribute("cb-style"));
    const byRecipient=o.datePlace!=="below";
    h.setAttribute("cb-reader",byRecipient?"inline":"below");
    meta.prepend(fold);
@@ -252,14 +308,14 @@
    };
    function sync(){
     const to=id(d,"expandedtoRow"),focused=d.activeElement;
-    const target=opened.has("to")&&to&&!to.hidden?to:meta;
+    const target=!customRecipients()&&opened.has("to")&&to&&!to.hidden?to:meta;
     if(fold.parentNode!==target){
      if(target===meta)meta.prepend(fold);else target.append(fold);
      if(fold.contains(focused))focused.focus({preventScroll:true});
     }
-    h.toggleAttribute("cb-show-addresses",opened.size>0);
-    const visible=[...opened];
-    if(showReplyAddress(w.gMessage,groups,opened))visible.push("reply-to");
+    h.toggleAttribute("cb-show-addresses",!customRecipients()&&opened.size>0);
+    const visible=customRecipients()?[]:[...opened];
+    if(!customRecipients()&&showReplyAddress(w.gMessage,groups,opened))visible.push("reply-to");
     h.setAttribute("cb-groups",visible.join(" "));
    }
    const reset=()=>{

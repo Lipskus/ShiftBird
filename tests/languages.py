@@ -41,6 +41,14 @@ with sync_playwright() as pw:
                 page.click('#nav3')
                 assert page.locator('#timeline input:checked').count()==0
                 assert page.input_value('#headerButtons')=='auto'
+                assert page.input_value('#headerStyle')=='modern'
+                assert page.input_value('#recipientLimit')=='first'
+                page.select_option('#headerStyle','dense')
+                page.select_option('#recipientLimit','n6')
+                assert '+3' in page.inner_text('.preview header')
+                page.select_option('#recipientLimit','all')
+                assert 'mail9@example.org' in page.inner_text('.preview header')
+                page.select_option('#recipientLimit','n6')
                 assert page.input_value('#datePlace')=='inline'
                 assert page.locator('.preview header p .timeline').count()==1
                 page.select_option('#datePlace','below')
@@ -51,7 +59,7 @@ with sync_playwright() as pw:
                 page.check('#timeZone')
                 assert page.locator('.preview .timeline').inner_text()!=previous
                 page.click('#save')
-                page.wait_for_function("data.options.smartThreads===false && data.options.tabSwitcher===true && data.options.datePlace==='below' && data.options.headerButtons==='icons' && data.options.timeSeconds===undefined && data.options.timeZone===true")
+                page.wait_for_function("data.options.headerStyle==='dense' && data.options.recipientLimit==='n6' && data.options.smartThreads===false && data.options.tabSwitcher===true && data.options.datePlace==='below' && data.options.headerButtons==='icons' && data.options.timeSeconds===undefined && data.options.timeZone===true")
                 page.click('#nav0')
                 page.select_option('#lang','uk')
                 assert page.evaluate('document.documentElement.lang')=='uk'

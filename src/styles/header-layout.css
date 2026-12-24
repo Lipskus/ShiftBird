@@ -19,7 +19,7 @@
  & .cbTimeGap::before,& .cbTimeGap::after{width:13px}
  & .cbPoint{width:7px;height:7px;box-shadow:none}
  & .cbAddressBrief{min-width:0;max-width:100%}
- & .cbAddressBrief:empty,& .cbMeta:not(:has(.cbAddressFold)):has(.cbTimeline[hidden]){display:none!important}
+ & .cbAddressBrief:empty,& .cbMeta:not(:has(.cbAddressFold,.cbRecipientGroup)):has(.cbTimeline[hidden]){display:none!important}
  @media(min-width:1120px){& #header-view-toolbox{align-self:end;margin-bottom:3px}}
  &[cb-reader=below] .cbAddressBrief{flex-basis:100%}
  &[cb-reader=below] .cbTimeline{margin-top:2px}

@@ -1,5 +1,11 @@
 # Changes
 
+## 1.3.5
+
+- Choose a modern or compact message header with round avatars and right-aligned dates.
+- Show the first recipient, set a combined To and Cc limit from 1 to 50, or show everyone. Bcc stays collapsed until you open it.
+- Choose how addresses appear and highlight your own address. Sender and recipient highlights now match in both themes.
+
 ## 1.3.4
 
 - Automatic updates are now tested on Thunderbird ESR and Stable with each release. The tests verify that settings and private notes are still available after Thunderbird restarts.

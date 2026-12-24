@@ -872,7 +872,7 @@ var classicBird=class extends ExtensionCommon.ExtensionAPI {
     const mode=o.headerButtons||"auto";
     const fitActions=()=>{
      if(!toolbar.isConnected||!h.clientWidth)return;
-     const sizes=mode==="icons"||Math.max(toolbar.clientWidth,toolbar.parentElement.clientWidth)<=680&&w.innerWidth<1120?["icons","tiny"]:["full","trim","short","pair","icons","tiny"];
+     const sizes=o.headerStyle==="dense"&&mode==="auto"||mode==="icons"||Math.max(toolbar.clientWidth,toolbar.parentElement.clientWidth)<=680&&w.innerWidth<1120?["icons","tiny"]:["full","trim","short","pair","icons","tiny"];
      for(const size of sizes){
       if(h.getAttribute("cb-buttons")!==size)h.setAttribute("cb-buttons",size);
       if(toolbar.scrollWidth>toolbar.clientWidth+1)continue;
