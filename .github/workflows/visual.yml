@@ -20,7 +20,7 @@ jobs:
         with:
           persist-credentials: false
           path: reference
-          ref: 3c9cb5cd7c2967d0193cbac9f83a6c4b21a6b579
+          ref: 2737b3ac2ddc69f04b6ccfddd873f2f362f520cd
       - run: |
           python3 -m venv .venv
           .venv/bin/pip install playwright==1.62.0 pillow

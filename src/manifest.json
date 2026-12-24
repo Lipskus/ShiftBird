@@ -2,7 +2,7 @@
   "manifest_version": 2,
   "content_security_policy": "script-src 'self'; object-src 'none'; connect-src https: http://127.0.0.1:* http://localhost:*; img-src 'self' data:; frame-src 'none'; base-uri 'none'; form-action 'none';",
   "name": "ShiftBird",
-  "description": "Compact mail layout, advanced search, private notes, templates and contact tools for Thunderbird.",
+  "description": "Custom message headers, compact mail layout, advanced search, private notes, templates and contact tools for Thunderbird.",
   "version": "1.3.5",
   "icons": {
     "16": "shiftbird-16.png",
