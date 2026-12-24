@@ -17,6 +17,8 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
  with (box/'Marina').open('wb') as f:
   for i,name in enumerate(['Alicja Borowska','Adam Nowak','Alicja Borowska','Marek Kowalski','Julia Mazur','Adam Lis','Jan Nowak','Julia Mazur'],1):
    m=EmailMessage(policy=SMTP);m['From']=name+' <'+name.split()[0].lower()+'@example.test>';m['To']='Biuro Mariny <biuro@example.test>'
+   if i==7 and not headers and "--corpus" not in sys.argv:
+    m["Reply-To"]="Recepcja <recepcja@example.test>"
    if i==6:
     m["Reply-To"]="Biuro <adam@example.test>"
     if not headers and "--corpus" not in sys.argv:m["Bcc"]="Anna Lis <anna@example.test>"
@@ -121,6 +123,40 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
    return m('q("[data-group='+k+']").click();return ["to","cc","bcc","reply-to"].filter(k=>q("#expanded"+k+"Row").clientHeight)')
   assert m('return !q("[data-group=reply-to]")')
   assert js('return t.tabInfo.length>1&&d.querySelector("#cbBar>.cbTabs").hidden')
+  # Measure visible rows rather than inferring placement from the DOM order.
+  misplaced=[]
+  def geometry(evaluate,case,below):
+   state=evaluate("""const rect=el=>el.getBoundingClientRect(),
+    rows=["to","cc","bcc","reply-to"].map(key=>q("#expanded"+key+"Row"))
+      .filter(el=>el&&rect(el).height).map(el=>[el.id,rect(el).top,rect(el).bottom]),
+    bar=rect(q("#header-view-toolbar"));
+    return [b.innerWidth,bar.top,bar.bottom,rows];""")
+   width,top,bottom,rows=state
+   assert bottom>top and rows, (case,state)
+   ok=all(end<=top+1 for _,start,end in rows) if below else all(start>=bottom-1 for _,start,end in rows)
+   print("HEADER",case,state,"OK" if ok else "SPLIT",flush=True)
+   if not ok:misplaced.append((case,state))
+  for view in (0,1):
+   js(f'Services.prefs.setIntPref("mail.threadpane.listview",{view})')
+   time.sleep(.6)
+   js('a.threadTree.selectedIndex=6')
+   time.sleep(.6)
+   for position in (0,2):
+    js(f'Services.prefs.setIntPref("mail.pane_config.dynamic",{position})')
+    time.sleep(.7)
+    for width in ([480,599,600,780,930] if position else [0]):
+     if width:
+      js(f'a.paneLayout.messagePaneSplitter.width={width}')
+      time.sleep(.3)
+     assert toggle("to")==["to","reply-to"]
+     case=("cards" if view==0 else "table")+("-side" if position else "-bottom")+str(width)
+     geometry(m,case,bool(position) or m('return b.innerWidth<1120'))
+     if width in (0,780):shot(case)
+     assert not toggle("to")
+   js('Services.prefs.setIntPref("mail.pane_config.dynamic",0)')
+   time.sleep(.6)
+  js('a.threadTree.selectedIndex=2')
+  time.sleep(.7)
   def checkdate(side=False):
    if side:
     assert m('''const rect=s=>q(s).getBoundingClientRect(),r=rect(".cbTimeline"),f=rect("#expandedfromRow"),bar=rect("#header-view-toolbar");
@@ -133,7 +169,7 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
   before=pos()
   shot('rwide')
   assert toggle('cc')==['cc'];shot('rcc')
-  print(toggle('to'));shot('rboth');print('position',before,pos());assert abs(before-pos())<2
+  print(toggle('to'));geometry(m,'bottom-cc-reply',False);shot('rboth');print('position',before,pos());assert abs(before-pos())<2
   js('Services.prefs.setIntPref("mail.pane_config.dynamic",2)');time.sleep(.8)
   toggle("to");toggle("cc")
   for width in [850,800,799,690,640,550,500,350,930]:
@@ -204,8 +240,8 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
   assert m('return h.getAttribute("cb-groups")==="" && q("[data-group=bcc]").textContent.includes("1")')
   js('a.paneLayout.messagePaneSplitter.width=850');time.sleep(.45);checkdate(True);shot('longSender')
   shot('rmulti')
-  assert toggle('bcc')==['bcc'];shot('rbcc')
-  print(toggle('cc'));assert toggle('to')==['to','cc','bcc','reply-to'];shot('rall')
+  assert toggle('bcc')==['bcc'];geometry(m,'side-bcc',True);shot('rbcc')
+  print(toggle('cc'));assert toggle('to')==['to','cc','bcc','reply-to'];geometry(m,'side-all',True);shot('rall')
   m('q(".cbViewWrap>.cbBtn").click();q("[data-action=messageInfo]").click()');shot('rinfo')
   print(m('return q(".cbInfo").textContent.slice(0,100)'))
   m('q(".cbInfo").hidePopover()')
@@ -227,6 +263,16 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
 
   assert js('const root=a.multiMessageBrowser.contentDocument.querySelector(".cbOpen");return root.querySelector(".cbFirst").textContent.includes("biuro@example.test")&&!root.querySelector(".cbAddressList").textContent.includes("biuro@example.test")')
   thread_eval('q(".cbOpen [data-group=cc]").click()')
+  def check_thread(case):
+   state=thread_eval("""const rect=s=>q(".cbOpen "+s).getBoundingClientRect(),
+    list=rect(".cbAddressList"),bar=rect(".cbLetterTools"),sender=rect(".cbSender");
+    return [sender.bottom,list.top,list.bottom,bar.top,bar.bottom];""")
+   end,top,bottom,bar,buttons=state
+   assert bottom>top and buttons>bar,state
+   ok=top>=end-1 and (bottom<=bar+1 or buttons<=end+1 and buttons<=top+1)
+   print("HEADER",case,state,"OK" if ok else "SPLIT",flush=True)
+   if not ok:misplaced.append((case,state))
+  check_thread("conversation-bottom")
   for i in (0,1):
    full=f"Jan Testowy <jan{i}@example.test>"
    copy_menu(thread_eval,".cbOpen .cbAddressList .cbMailAddress",f"jan{i}@example.test",full,match=full)
@@ -242,6 +288,7 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
    shot('bar'+str(width))
    assert conv('return z.querySelector(".cbTimes .cbDay").clientWidth>0&&!z.querySelector(".cbDateInfo").clientWidth')
    assert conv('return bar.clientWidth>0&&bar.scrollWidth<=bar.clientWidth+1&&!bar.querySelector(":scope>[data-action=tabs]")&&!!menu.querySelector("[data-action=tabs]")&&!z.querySelector("[data-group=reply-to]")')
+   if width in (850,730):check_thread("conversation-side"+str(width))
    if width==730:
     conv('z.querySelector("[data-group=cc]").click();z.querySelector("[data-group=to]").click()');shot('barclosed')
     assert conv('return z.querySelector(".cbAddressList").hidden')
@@ -258,6 +305,10 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
   else:raise AssertionError("Reader recipient not available")
   copy_menu(reader_eval,".cbAddressBrief .cbFirst","biuro@example.test","Biuro Mariny <biuro@example.test>")
   assert reader_eval('return !q("#expandedfromRow .header-recipient.cbMailAddress")')
+  reader_eval('q("[data-group=to]").click()')
+  geometry(reader_eval,"standalone-reply",False)
+  shot("standalone-reply")
+  assert not misplaced,misplaced
   print("Address copy: bottom, side, standalone, and consecutive conversation addresses passed")
 
  finally:
