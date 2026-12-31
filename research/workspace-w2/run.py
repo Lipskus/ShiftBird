@@ -142,7 +142,8 @@ def run(version):
                         (report/("w2-"+mode.lower()+".png")).write_bytes(base64.b64decode(raw));captures.add(mode)
                 return "QA!PASS W2 WORKSPACE" in ts
             wait(state,"workspace UI stage timeout",90)
-            print("W2 real UI: identity, counts, both sorted paginations, text reader, exact native tab/window, contacts reuse",flush=True)
+            require(captures=={"TABLE","CARDS"},"both view captures")
+            print("W2 real UI: identity, counts, both sorted paginations and plain readers, exact native tab/window and cross-account tab, contacts reuse, both captures",flush=True)
             require(snapshot()["tabs"]==2,"no extra native tabs")
             require(snapshot()["spaces"]!=baseline["spaces"],"Space toolbar registration")
             # Close actual extension tab through native tabmail; the test-only background
@@ -160,7 +161,7 @@ def run(version):
             require(hashes()==before,"synthetic mailbox bytes changed")
             require(snapshot()==baseline,"native baseline drift")
             record={"accounts":2,"folders":3,"messages":132,"primary_messages":125,"primary_unread":32,
-                    "table":"pass","cards":"pass","plain_reader":"pass","native_tab":"pass","native_window":"pass","contacts_reuse":"pass",
+                    "table":"pass","cards":"pass","plain_reader_table":"pass","plain_reader_cards":"pass","native_tab":"pass","native_window":"pass","cross_account_tab":"pass","contacts_reuse":"pass",
                     "reopen":"pass","uninstall_native_snapshot":"pass","mailbox_hashes_unchanged":True,
                     "captures":sorted(captures),"temporary_install":True,"compatibility_override":False}
             (report/"w2-result.json").write_text(json.dumps(record,indent=2)+"\n")
