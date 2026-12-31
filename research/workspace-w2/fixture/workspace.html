@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>ShiftBird W2 fixture</title>
+<link rel="stylesheet" href="workspace.css">
+<script defer src="core.js"></script><script defer src="workspace.js"></script><script defer src="driver.js"></script>
+</head><body>
+<header><strong>ShiftBird</strong><span>W2 · Synthetic read-only workspace</span><button id="contacts" disabled>Native contacts</button></header>
+<main><aside><h2>Folders</h2><nav id="folders" aria-label="Synthetic accounts and folders"></nav></aside>
+<section class="list"><div class="toolbar"><h2 id="folder-title">Mail</h2><span id="counts"></span></div>
+<div class="toolbar"><label>Sort <select id="sort"><option value="descending">Newest first</option><option value="ascending">Oldest first</option></select></label>
+<button id="table" type="button" aria-pressed="true">Table</button><button id="cards" type="button" aria-pressed="false">Cards</button></div>
+<p id="status" role="status">Loading fixture…</p>
+<div id="items"></div><footer><button id="first" disabled>First page</button><span id="page"></span><button id="next" disabled>Next page</button></footer></section>
+<section class="reader" aria-label="Plain-text reader"><h2 id="subject">Select a message</h2><p id="envelope"></p><pre id="body"></pre>
+<div class="toolbar"><button id="reveal-tab" disabled>Open original in tab</button><button id="reveal-window" disabled>Open original in window</button></div>
+<p id="handoff" role="status"></p></section></main>
+</body></html>

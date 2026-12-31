@@ -1,0 +1,64 @@
+name: ShiftBird W2 standard-only workspace
+on:
+  push:
+    branches: [roadmap/shiftbird-1.4]
+    paths: ['research/workspace-w2/**', '.github/workflows/architecture-workspace-w2.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - run: |
+          python3 build.py
+          echo '9bc8ea4c94bf0e66eff5335be706b45e1f3563e606c279493018d844eed527f4  dist/ShiftBird-1.3.1.xpi' | sha256sum -c -
+          python3 tests/policy.py
+          python3 qa/legacy_boundary.py
+          python3 research/workspace-w2/build_fixture.py
+          node --test research/workspace-w2/contracts.cjs
+  workspace:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        channel: [stable, esr]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Pinned production control and supported version
+        run: |
+          python3 build.py
+          echo '9bc8ea4c94bf0e66eff5335be706b45e1f3563e606c279493018d844eed527f4  dist/ShiftBird-1.3.1.xpi' | sha256sum -c -
+          python3 ci/thunderbird.py resolve "${{ matrix.channel }}"
+          python3 - <<'PY'
+          import json
+          v = int(json.load(open('report/build.json'))['version'].split('.')[0])
+          g = json.load(open('src/manifest.json'))['browser_specific_settings']['gecko']
+          assert int(g['strict_min_version'].split('.')[0]) <= v <= int(g['strict_max_version'].split('.')[0]), "Unsupported client; no override"
+          PY
+          python3 ci/thunderbird.py install
+          python3 ci/thunderbird.py prepare
+          cat report/build.json
+      - name: Real isolated W2 workspace
+        run: |
+          set -euo pipefail
+          v=$(jq -r .version report/build.json)
+          bash ci/offline.sh python3 -u research/workspace-w2/run.py "$v" | tee report/w2.log
+          grep -Fx 'QA!PASS W2_STANDARD_WORKSPACE (132 messages; two views; native handoffs; teardown; mailbox bytes unchanged)' report/w2.log
+      - name: Screen diagnostics
+        id: screen
+        if: always()
+        run: python3 qa/artifacts.py report
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always() && steps.screen.outcome == 'success'
+        with:
+          name: w2-workspace-${{ matrix.channel }}-${{ github.run_attempt }}
+          path: report/
+          retention-days: 30
